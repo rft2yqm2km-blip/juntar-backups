@@ -105,6 +105,7 @@
 
   function clearResult() {
     $('result').hidden = true;
+    document.querySelector('footer').before($('coffee'));
     lastResult = null;
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = null;
@@ -174,6 +175,7 @@
     $('share').textContent = viaShare ? T('Guardar ou partilhar o ficheiro ({size})', { size }) : T('Partilhar / abrir noutra aplicação');
 
     $('result').hidden = false;
+    $('result').after($('coffee')); // o café fica logo por baixo do resultado
     lastResult = { name, blob, counts, totals };
   }
 
