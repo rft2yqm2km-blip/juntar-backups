@@ -115,8 +115,7 @@
 
   function clearResult() {
     $('result').hidden = true;
-    document.querySelector('footer').before($('coffee'));
-    $('tell').hidden = true;
+    $('coffee').hidden = false;
     $('tell-done').hidden = true;
     lastResult = null;
     if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -189,11 +188,65 @@
     $('share').textContent = viaShare ? T('Guardar ou partilhar o ficheiro ({size})', { size }) : T('Partilhar / abrir noutra aplicação');
 
     $('result').hidden = false;
-    $('result').after($('coffee')); // o café fica logo por baixo do resultado
-    $('coffee').after($('tell'));
-    $('tell').hidden = false;
+    $('coffee').hidden = true; // o resultado já tem o café e a partilha
     $('tell-done').hidden = true;
     lastResult = { name, blob, counts, totals };
+  }
+
+  // Confetis desenhados aqui mesmo (sem bibliotecas). Não apanham toques e não aparecem a quem
+  // pediu menos movimento no aparelho.
+  function celebrate() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = el('canvas');
+    canvas.className = 'confetti';
+    canvas.setAttribute('aria-hidden', 'true');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const ratio = window.devicePixelRatio || 1;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    ctx.scale(ratio, ratio);
+    document.body.append(canvas);
+
+    const colours = ['#ffcc00', '#ff6b6b', '#4cd964', '#3fa9f5', '#b28dff', '#ff9f43'];
+    const pieces = Array.from({ length: 140 }, (_, i) => ({
+      x: Math.random() * width,
+      y: -20 - Math.random() * height * 0.6,
+      vx: (Math.random() - 0.5) * 90,
+      vy: height * (0.35 + Math.random() * 0.35),
+      size: 6 + Math.random() * 6,
+      turn: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 12,
+      colour: colours[i % colours.length],
+    }));
+
+    const LENGTH = 2600;
+    let start = 0;
+    let last = 0;
+    const frame = (now) => {
+      if (!start) start = last = now;
+      const dt = Math.min(now - last, 50) / 1000;
+      last = now;
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalAlpha = Math.min(1, Math.max(0, (LENGTH - (now - start)) / 500));
+      for (const p of pieces) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.turn += p.spin * dt;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.turn);
+        ctx.fillStyle = p.colour;
+        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        ctx.restore();
+      }
+      if (now - start < LENGTH) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    // Sai sempre, mesmo que o separador fique em segundo plano e a animação pare.
+    setTimeout(() => canvas.remove(), LENGTH + 200);
   }
 
   window.addEventListener('langchange', () => {
@@ -242,6 +295,7 @@
       status('');
       showResult(result);
       count('juntou', true);
+      celebrate();
       $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       status(T('Não foi possível juntar: {error}', { error: window.Backup.reason(err) }), true);

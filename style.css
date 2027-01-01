@@ -144,10 +144,14 @@ dd { margin:0; font-size:1.45rem; font-weight:700; font-variant-numeric:tabular-
 .steps span { color:var(--soft); font-size:.92rem; }
 .warn { color:var(--warn); background:var(--warn-bg); padding:.75rem .9rem; border-radius:10px; font-size:.92rem; }
 .small { margin-bottom:0; color:var(--soft); font-size:.88rem; }
-.coffee, .tell { text-align:center; }
-.tell h2 { margin-bottom:.25rem; }
-.tell p { margin:0 0 .75rem; color:var(--soft); font-size:.92rem; }
-.tell #tell-done { margin:.75rem 0 0; color:var(--ok); }
+.coffee { text-align:center; }
+.thanks { margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid var(--line); text-align:center; }
+.thanks h3 { margin:0 0 .25rem; font-size:1.15rem; }
+.thanks p { margin:0 0 .5rem; color:var(--soft); font-size:.92rem; }
+.thanks small { display:block; margin-top:.35rem; color:var(--soft); font-size:.8rem; }
+.thanks #tell-button { background:var(--tint); border-color:var(--accent); color:var(--accent); font-weight:700; }
+.thanks #tell-done { margin:.5rem 0 0; color:var(--ok); }
+.confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50; }
 .coffee h2 { margin-bottom:.25rem; }
 .coffee p { margin:0 0 .75rem; color:var(--soft); font-size:.92rem; }
 .coffee-icon { display:inline-grid; place-items:center; width:3rem; height:3rem; margin-bottom:.5rem; border-radius:50%; background:var(--warn-bg); color:var(--warn); }
