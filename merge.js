@@ -64,7 +64,28 @@
   }
 
   const locationKey = (l) => key(l.BookNumber, l.ChapterNumber, l.DocumentId, l.Track, l.IssueTagNumber,
-    l.KeySymbol, l.MepsLanguage, l.Type, l.Specialty, l.Edition);
+    l.KeySymbol, l.MepsLanguage, l.Type, l.Specialty || '', l.Edition || '');
+
+  // A localização que a base de dados considera igual (as suas duas regras de unicidade).
+  // Nunca se aproxima: uma nota não pode passar para outra faixa ou outro documento.
+  function sameLocation(db, l) {
+    const media = db.all(
+      'SELECT * FROM Location WHERE KeySymbol = ? AND IssueTagNumber = ? AND MepsLanguage = ? AND DocumentId = ? AND Track = ? AND Type = ? ' +
+      "AND COALESCE(Specialty, '') = ? AND COALESCE(Edition, '') = ?",
+      [l.KeySymbol, l.IssueTagNumber, l.MepsLanguage, l.DocumentId, l.Track, l.Type, l.Specialty || '', l.Edition || ''])[0];
+    return media || db.all(
+      'SELECT * FROM Location WHERE BookNumber = ? AND ChapterNumber = ? AND KeySymbol = ? AND MepsLanguage = ? AND Type = ?',
+      [l.BookNumber, l.ChapterNumber, l.KeySymbol, l.MepsLanguage, l.Type])[0];
+  }
+
+  // "a" já tem o texto de "b"? Um texto curto só conta se aparecer como palavras inteiras
+  // ("no" não está contido em "not sure").
+  const flat = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const covers = (a, b) => {
+    const x = flat(a);
+    const y = flat(b);
+    return !y || ` ${x} `.includes(` ${y} `) || (y.length >= 10 && x.includes(y));
+  };
 
   function mergeLocations(dst, src) {
     const map = new Map();
@@ -77,10 +98,7 @@
           const id = insert(dst, 'Location', without(l, 'LocationId'));
           found = { ...l, LocationId: id };
         } catch (err) {
-          found = dst.all(
-            'SELECT * FROM Location WHERE BookNumber IS ? AND ChapterNumber IS ? AND KeySymbol IS ? AND MepsLanguage IS ? AND Type IS ?',
-            [l.BookNumber, l.ChapterNumber, l.KeySymbol, l.MepsLanguage, l.Type]
-          )[0];
+          found = sameLocation(dst, l);
           if (!found) throw err;
         }
         have.set(k, found);
@@ -169,7 +187,6 @@
     const srcGuids = new Set(src.all('SELECT Guid FROM Note').map((n) => n.Guid));
     const content = (n, loc) => key(loc, n.BlockType, n.BlockIdentifier, n.Title, n.Content);
     const twins = multiset(existing.filter((n) => !srcGuids.has(n.Guid)).map((n) => [content(n, n.LocationId), n]));
-    const flat = (s) => (s || '').replace(/\s+/g, ' ').trim();
 
     for (const n of src.all('SELECT * FROM Note')) {
       const LocationId = n.LocationId === null ? null : locMap.get(n.LocationId);
@@ -186,7 +203,7 @@
               [n.Title, n.Content, n.LastModified, same.NoteId]);
           }
           // Só vale a pena guardar a versão antiga se tiver texto que a nova já não tem.
-          if (keepOld && !flat(recent.Content).includes(flat(old.Content))) {
+          if (keepOld && (!covers(recent.Content, old.Content) || !covers(`${recent.Title || ''} ${recent.Content || ''}`, old.Title))) {
             const Title = `${old.Title || ''} ${t('(versão anterior)')}`.trim();
             const there = dst.all('SELECT 1 FROM Note WHERE LocationId IS ? AND Title IS ? AND Content IS ?',
               [same.LocationId, Title, old.Content]);
@@ -351,18 +368,34 @@
     }
   }
 
-  function mergeInputFields(dst, src, locMap, stats) {
+  // Caixas de verificação e afins: não há texto a guardar.
+  const NOT_TEXT = /^(|0|1|true|false)$/i;
+
+  // Só cabe uma resposta em cada caixa. Se uma contém a outra, fica a mais completa; senão
+  // fica a do backup mais recente e a outra é guardada numa nota no mesmo documento.
+  function mergeInputFields(dst, src, locMap, stats, { keepOld, uuid }) {
     for (const f of src.all('SELECT * FROM InputField')) {
       const LocationId = locMap.get(f.LocationId);
       const there = dst.all('SELECT Value FROM InputField WHERE LocationId = ? AND TextTag = ?', [LocationId, f.TextTag])[0];
       if (!there) {
         insert(dst, 'InputField', { ...f, LocationId });
         stats.fieldsAdded++;
-      } else if (there.Value !== f.Value) {
-        stats.fieldConflicts++;
-        if (there.Value === '') {
-          dst.run('UPDATE InputField SET Value = ? WHERE LocationId = ? AND TextTag = ?', [f.Value, LocationId, f.TextTag]);
-        }
+        continue;
+      }
+      if (there.Value === f.Value) continue;
+      stats.fieldConflicts++;
+      const text = !NOT_TEXT.test(flat(f.Value));
+      if (!flat(there.Value) || (text && covers(f.Value, there.Value) && !covers(there.Value, f.Value))) {
+        dst.run('UPDATE InputField SET Value = ? WHERE LocationId = ? AND TextTag = ?', [f.Value, LocationId, f.TextTag]);
+      } else if (keepOld && text && !covers(there.Value, f.Value)) {
+        // Se já houver uma nota com este texto (junção repetida), não se cria outra.
+        if (dst.all('SELECT 1 FROM Note WHERE LocationId IS ? AND Content IS ?', [LocationId, f.Value]).length) continue;
+        const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+        insert(dst, 'Note', {
+          Guid: uuid().toUpperCase(), LocationId, Title: t('Resposta escrita (versão anterior)'), Content: f.Value,
+          LastModified: now, Created: now, BlockType: 0,
+        });
+        stats.fieldCopies++;
       }
     }
   }
@@ -388,7 +421,7 @@
   function mergeInto(dst, src, { keepOld = true, uuid = () => g.crypto.randomUUID() } = {}) {
     const stats = {
       notesAdded: 0, noteConflicts: 0, noteCopies: 0, marksAdded: 0, marksJoined: 0, bookmarksAdded: 0, bookmarksDropped: 0,
-      fieldsAdded: 0, fieldConflicts: 0, playlistAdded: 0, mediaAdded: 0,
+      fieldsAdded: 0, fieldConflicts: 0, fieldCopies: 0, playlistAdded: 0, mediaAdded: 0,
     };
     dst.run('BEGIN');
     try {
@@ -403,7 +436,7 @@
       const itemMap = mergePlaylistItems(dst, src, { locMap, tagMap, media, dstItems, stats });
       mergeBookmarks(dst, src, locMap, stats);
       mergeTagMap(dst, src, { tagMap, locMap, noteMap, itemMap });
-      mergeInputFields(dst, src, locMap, stats);
+      mergeInputFields(dst, src, locMap, stats, { keepOld, uuid });
       dst.run('UPDATE LastModified SET LastModified = ?', [new Date().toISOString().replace(/\.\d+Z$/, 'Z')]);
       dst.run('COMMIT');
       return { stats, copies: media.copies };

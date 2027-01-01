@@ -163,7 +163,8 @@
     const notes = [
       [totals.noteConflicts, 'Notas com alterações diferentes: {n} (ficou a mais recente).'],
       [totals.noteCopies, 'Versões anteriores guardadas à parte: {n}, com “(versão anterior)” no título.'],
-      [totals.fieldConflicts, 'Respostas escritas diferentes: {n} (ficou a do backup mais recente).'],
+      [totals.fieldConflicts, 'Respostas escritas diferentes: {n} (ficou a mais completa ou a mais recente).'],
+      [totals.fieldCopies, 'Outras respostas guardadas como notas: {n}.'],
       [totals.bookmarksDropped, 'Marcadores que não couberam (máximo de 10 por publicação): {n}.'],
     ].filter(([n]) => n).map(([n, text]) => T(text, { n: num(n) }));
     $('notes').replaceChildren(...notes.map((t) => el('li', t)));
