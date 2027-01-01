@@ -165,7 +165,6 @@
       [totals.noteCopies, 'Versões anteriores guardadas à parte: {n}, com “(versão anterior)” no título.'],
       [totals.fieldConflicts, 'Respostas escritas diferentes: {n} (ficou a mais completa ou a mais recente).'],
       [totals.fieldCopies, 'Outras respostas guardadas como notas: {n}.'],
-      [totals.notesMirrored, 'Notas copiadas para a outra Bíblia: {n}.'],
       [totals.marksMirrored, 'Sublinhados copiados para a outra Bíblia: {n}.'],
       [totals.bookmarksDropped, 'Marcadores que não couberam (máximo de 10 por publicação): {n}.'],
     ].filter(([n]) => n).map(([n, text]) => T(text, { n: num(n) }));

@@ -466,8 +466,9 @@
     }
   }
 
-  // Opção "Bíblias diferentes": o JW Library guarda as notas e os sublinhados da Tradução do
-  // Novo Mundo (nwt) e da Bíblia de Estudo (nwtsty) em separado, mas o texto é o mesmo.
+  // Opção "Bíblias diferentes": a Tradução do Novo Mundo (nwt) e a Bíblia de Estudo (nwtsty)
+  // têm o mesmo texto, mas o JW Library guarda os sublinhados de cada uma em separado. As
+  // notas não se copiam: o JW Library já mostra as das duas, e ficariam repetidas.
   const EDITIONS = { nwt: 'nwtsty', nwtsty: 'nwt' };
 
   // Identificador da cópia na outra Bíblia. Aplicado duas vezes volta ao original, por isso
@@ -481,8 +482,8 @@
     return guid === String(guid).toUpperCase() ? out.toUpperCase() : out;
   }
 
-  function mirrorBibles(db, { keepOld = true, uuid = () => g.crypto.randomUUID() } = {}) {
-    const stats = { notesMirrored: 0, marksMirrored: 0 };
+  function mirrorBibles(db) {
+    const stats = { marksMirrored: 0 };
     // Só capítulos da Bíblia. Blocos do tipo 1 (títulos e material próprio de cada edição) ficam.
     const chapters = new Map(db.all(
       "SELECT * FROM Location WHERE KeySymbol IN ('nwt', 'nwtsty') AND Type = 0 AND BookNumber > 0 AND ChapterNumber IS NOT NULL AND DocumentId IS NULL"
@@ -490,7 +491,6 @@
     // Fotografia tirada antes de copiar, para as cópias não serem copiadas de volta.
     const ranges = groupBy(db.all('SELECT * FROM BlockRange'), 'UserMarkId');
     const marks = db.all('SELECT * FROM UserMark').filter((m) => chapters.has(m.LocationId));
-    const notes = db.all('SELECT * FROM Note').filter((n) => chapters.has(n.LocationId) && n.BlockType !== 1);
 
     const twins = new Map();
     const twinOf = (id) => {
@@ -505,54 +505,19 @@
 
     db.run('BEGIN');
     try {
-      const markTwin = new Map(); // sublinhado -> o que lhe corresponde na outra Bíblia
-      const byGuid = new Map(db.all('SELECT UserMarkId, UserMarkGuid FROM UserMark').map((m) => [m.UserMarkGuid, m.UserMarkId]));
+      const have = new Set(db.all('SELECT UserMarkGuid FROM UserMark').map((m) => m.UserMarkGuid));
       for (const m of marks) {
         const Guid = mirrorGuid(m.UserMarkGuid);
         const mine = (ranges.get(m.UserMarkId) || []).filter((r) => r.BlockType === 2);
-        if (!Guid || !mine.length) continue;
-        if (byGuid.has(Guid)) { markTwin.set(m.UserMarkId, byGuid.get(Guid)); continue; }
+        if (!Guid || !mine.length || have.has(Guid)) continue;
         const LocationId = twinOf(m.LocationId);
         // Se a outra Bíblia já tem um sublinhado nestas palavras, fica o dela.
         const there = db.all('SELECT b.* FROM BlockRange b JOIN UserMark u ON u.UserMarkId = b.UserMarkId WHERE u.LocationId = ?', [LocationId])
-          .find((a) => mine.some((b) => overlaps(a, b)));
-        if (there) { markTwin.set(m.UserMarkId, there.UserMarkId); continue; }
+          .some((a) => mine.some((b) => overlaps(a, b)));
+        if (there) continue;
         const id = insert(db, 'UserMark', { ...without(m, 'UserMarkId'), LocationId, UserMarkGuid: Guid });
         for (const r of mine) insert(db, 'BlockRange', { ...without(r, 'BlockRangeId'), UserMarkId: id });
-        markTwin.set(m.UserMarkId, id);
         stats.marksMirrored++;
-      }
-
-      const current = new Map(db.all('SELECT * FROM Note').map((n) => [n.Guid, n]));
-      const done = new Set();
-      for (const n of notes) {
-        const Guid = mirrorGuid(n.Guid);
-        if (!Guid || done.has(n.Guid)) continue;
-        const pair = current.get(Guid);
-        if (pair) {
-          // Já existe o par: se uma foi alterada, a mais recente passa para a outra.
-          done.add(Guid);
-          if (pair.Title === n.Title && pair.Content === n.Content) continue;
-          const [old, recent] = Date.parse(n.LastModified) > Date.parse(pair.LastModified) ? [pair, n] : [n, pair];
-          db.run('UPDATE Note SET Title = ?, Content = ?, LastModified = ? WHERE NoteId = ?',
-            [recent.Title, recent.Content, recent.LastModified, old.NoteId]);
-          if (keepOld && (!covers(recent.Content, old.Content) || !covers(`${recent.Title || ''} ${recent.Content || ''}`, old.Title))) {
-            // A versão anterior fica logo nas duas Bíblias.
-            const kept = { ...without(old, 'NoteId'), Guid: uuid().toUpperCase(), Title: `${old.Title || ''} ${t('(versão anterior)')}`.trim() };
-            insert(db, 'Note', kept);
-            insert(db, 'Note', { ...kept, Guid: mirrorGuid(kept.Guid), LocationId: recent.LocationId, UserMarkId: recent.UserMarkId });
-          }
-          continue;
-        }
-        const LocationId = twinOf(n.LocationId);
-        // Escrita igual nas duas Bíblias pela própria pessoa: não se repete.
-        if (db.all('SELECT 1 FROM Note WHERE LocationId = ? AND BlockType = ? AND BlockIdentifier IS ? AND Title IS ? AND Content IS ?',
-          [LocationId, n.BlockType, n.BlockIdentifier, n.Title, n.Content]).length) continue;
-        insert(db, 'Note', {
-          ...without(n, 'NoteId'), Guid, LocationId,
-          UserMarkId: n.UserMarkId === null ? null : markTwin.get(n.UserMarkId) ?? null,
-        });
-        stats.notesMirrored++;
       }
       db.run('COMMIT');
       return stats;

@@ -101,7 +101,7 @@
         }
       }
 
-      if (mirror) Object.assign(totals, g.Merge.mirrorBibles(dst, { keepOld }));
+      if (mirror) Object.assign(totals, g.Merge.mirrorBibles(dst));
 
       progress(t('A verificar o resultado…'));
       g.Merge.check(dst);
