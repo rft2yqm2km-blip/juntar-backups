@@ -11,6 +11,16 @@
   let resultUrl = null;
   let lastResult = null;
 
+  // Conta visitas e junções no GoatCounter, sem cookies, com uma imagem de 1×1 píxel.
+  // Só segue a palavra "/" ou "juntou": nada sobre os ficheiros.
+  function count(what, event) {
+    if (location.hostname !== 'mergebackups.eu') return;
+    const pixel = new Image();
+    pixel.referrerPolicy = 'no-referrer';
+    pixel.src = `https://mergebackups.goatcounter.com/count?p=${what}${event ? '&e=true' : ''}&rnd=${Date.now()}`;
+  }
+  count('/');
+
   function loadSql() {
     if (!sqlPromise) {
       sqlPromise = (async () => {
@@ -204,6 +214,7 @@
       });
       status('');
       showResult(result);
+      count('juntou', true);
       $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       status(T('Não foi possível juntar: {error}', { error: err.message }), true);

@@ -6,14 +6,14 @@
 <meta name="theme-color" content="#1c2a5e">
 <meta name="description" content="Junta as cópias de segurança de todos os teus dispositivos num só ficheiro. Ferramenta não oficial e gratuita. Also in English.">
 <!-- Só permite carregar o SQLite (sql.js). A página não tem como enviar ficheiros para fora. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://cdnjs.cloudflare.com 'wasm-unsafe-eval'; connect-src https://cdnjs.cloudflare.com; style-src 'self' file:; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://cdnjs.cloudflare.com 'wasm-unsafe-eval'; connect-src https://cdnjs.cloudflare.com; style-src 'self' file:; img-src 'self' data: https://mergebackups.goatcounter.com/count; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Juntar backups</title>
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Backups">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c2a5e'/%3E%3Cpath d='M9 8v4c0 5 7 5 7 10v3M23 8v4c0 5-7 5-7 10' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M12 22l4 4 4-4' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div class="hero">
@@ -73,7 +73,7 @@
   <aside class="notice card">
     <p data-i18n="disclaimer"><strong>Esta não é uma plataforma oficial das Testemunhas de Jeová.</strong> É usada apenas para ajudar quem usa a aplicação.</p>
     <ul>
-      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.500a4 4 0 0 1 8 0v3"/></svg><b data-i18n="n1t">Nada fica gravado</b><span data-i18n="n1d">Tudo é feito no teu aparelho.</span></li>
+      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.500a4 4 0 0 1 8 0v3"/></svg><b data-i18n="n1t">Os ficheiros não ficam gravados</b><span data-i18n="n1d">Tudo é feito no teu aparelho.</span></li>
       <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.600-3.100 8-7.500 9.500-4.400-1.500-7.500-4.900-7.500-9.500V6z"/><path d="M8.800 12l2.300 2.300 4.200-4.500"/></svg><b data-i18n="n2t">Ninguém tem acesso</b><span data-i18n="n2d">Os ficheiros não são enviados para lado nenhum e ninguém terá acesso. É seguro.</span></li>
       <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 8.800a4.200 4.200 0 1 0 0 6.400M6.800 10.800h6M6.800 13.300h5"/></svg><b data-i18n="n3t">Sem custos</b><span data-i18n="n3d">Não se paga nada para usar.</span></li>
     </ul>
@@ -136,13 +136,13 @@
     <a class="button" href="https://buymeacoffee.com/combinebackups" target="_blank" rel="noopener noreferrer" data-i18n="coffeeb">Oferecer um café</a>
   </section>
 
-  <footer data-i18n="footer">Ferramenta não oficial, sem ligação às Testemunhas de Jeová nem à Watch Tower.<br>Sem custos.</footer>
+  <footer data-i18n="footer">Ferramenta não oficial, sem ligação às Testemunhas de Jeová nem à Watch Tower.<br>Sem custos.<br>Só se contam as visitas e as junções, sem cookies (GoatCounter).</footer>
 </main>
-<script src="i18n.js?v=9"></script>
-<script src="zip.js?v=9"></script>
-<script src="merge.js?v=9"></script>
-<script src="backup.js?v=9"></script>
-<script src="app.js?v=9"></script>
-<script src="pwa.js?v=9"></script>
+<script src="i18n.js?v=10"></script>
+<script src="zip.js?v=10"></script>
+<script src="merge.js?v=10"></script>
+<script src="backup.js?v=10"></script>
+<script src="app.js?v=10"></script>
+<script src="pwa.js?v=10"></script>
 </body>
 </html>

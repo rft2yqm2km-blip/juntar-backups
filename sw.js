@@ -1,9 +1,9 @@
 // Permite instalar o site e usá-lo sem internet. Só guarda o próprio site e o SQLite,
 // nunca os ficheiros que anexas.
-const CACHE = 'juntar-v9';
+const CACHE = 'juntar-v10';
 const SQLJS = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/';
 const FILES = [
-  './', 'style.css?v=9', 'i18n.js?v=9', 'zip.js?v=9', 'merge.js?v=9', 'backup.js?v=9', 'app.js?v=9', 'pwa.js?v=9',
+  './', 'style.css?v=10', 'i18n.js?v=10', 'zip.js?v=10', 'merge.js?v=10', 'backup.js?v=10', 'app.js?v=10', 'pwa.js?v=10',
   'app.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   SQLJS + 'sql-wasm.js', SQLJS + 'sql-wasm.wasm',
 ];

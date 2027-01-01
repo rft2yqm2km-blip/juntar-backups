@@ -11,7 +11,7 @@
     cta: 'Get started',
     onefile: '1 file',
     disclaimer: '<strong>This is not an official platform of Jehovah’s Witnesses.</strong> It is only meant to help people who use the app.',
-    n1t: 'Nothing is stored',
+    n1t: 'Your files are not stored',
     n1d: 'Everything happens on your device.',
     n2t: 'No one has access',
     n2d: 'Your files are not sent anywhere and no one will have access to them. It is safe.',
@@ -47,7 +47,7 @@
     coffeet: 'Was this useful?',
     coffeep: 'If you like, you can buy me a coffee. It is completely optional: the tool is free.',
     coffeeb: 'Buy me a coffee',
-    footer: 'Unofficial tool, not affiliated with Jehovah’s Witnesses or Watch Tower.<br>No cost.',
+    footer: 'Unofficial tool, not affiliated with Jehovah’s Witnesses or Watch Tower.<br>No cost.<br>Only visits and merges are counted, without cookies (GoatCounter).',
   };
 
   // Textos criados pelo código.
