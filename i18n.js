@@ -4,7 +4,7 @@
 
   // Textos fixos da página, pelo atributo data-i18n.
   const PAGE = {
-    brand: 'Merge JW backups',
+    brand: 'Merge backups',
     pill: 'Unofficial · Free',
     h1: 'Your JW&nbsp;Library backups, <em>in a single file</em>',
     lead: 'Merge the JW Library backups from all your devices and restore everything on each of them. That way you never lose anything and can study anywhere.',
