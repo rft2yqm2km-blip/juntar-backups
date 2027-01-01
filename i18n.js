@@ -6,7 +6,7 @@
   const PAGE = {
     brand: 'Merge backups',
     pill: 'Unofficial · Free',
-    h1: 'Your backups, <em>in a single file</em>',
+    h1: 'Your JW&nbsp;Library backups, <em>in a single file</em>',
     lead: 'Merge the JW Library backups from all your devices and restore everything on each of them. That way you never lose anything and can study anywhere.',
     cta: 'Get started',
     onefile: '1 file',

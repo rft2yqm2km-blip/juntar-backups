@@ -28,7 +28,7 @@ html { scroll-behavior:smooth; }
 .hero-grid { display:grid; gap:1.5rem; align-items:center; }
 .hero-text { text-align:center; }
 h1 { margin:2rem 0 .75rem; font-size:clamp(2rem, 7vw, 3.1rem); line-height:1.08; letter-spacing:-.03em; text-wrap:balance; }
-h1 em { font-style:normal; color:#a9bbff; }
+h1 em { font-style:normal; color:#a9bbff; display:block; }
 .hero p { margin:0 auto; max-width:30rem; color:rgb(255 255 255 / .82); font-size:1.05rem; }
 .cta { display:inline-block; margin-top:1.4rem; padding:.75rem 1.6rem; border-radius:99px; background:#fff; color:#1c2a6b; font-weight:650; text-decoration:none; box-shadow:0 10px 24px -10px rgb(0 0 0 / .6); }
 .cta:hover { background:#e8edff; }
