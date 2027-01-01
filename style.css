@@ -20,6 +20,10 @@ html { scroll-behavior:smooth; }
 .hero-inner { max-width:66rem; margin:0 auto; padding:0 1rem; }
 .brand { display:flex; align-items:center; gap:.6rem; font-weight:600; }
 .logo { display:grid; place-items:center; width:2.25rem; height:2.25rem; border-radius:10px; background:rgb(255 255 255 / .14); }
+.lang { display:flex; gap:2px; padding:2px; border-radius:99px; background:rgb(255 255 255 / .14); }
+.lang button, .lang button:hover { width:auto; margin:0; padding:.15rem .6rem; font-size:.75rem; border:0; border-radius:99px; color:#fff; background:transparent; }
+.lang button[aria-pressed="true"] { background:#fff; color:#1c2a6b; }
+@media (max-width: 30rem) { .pill { display:none; } .lang { margin-left:auto; } }
 .pill { margin-left:auto; font-size:.75rem; font-weight:500; padding:.2rem .65rem; border:1px solid rgb(255 255 255 / .35); border-radius:99px; white-space:nowrap; }
 .hero-grid { display:grid; gap:1.5rem; align-items:center; }
 .hero-text { text-align:center; }

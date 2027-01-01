@@ -9,6 +9,7 @@
   let busy = false;
   let sqlPromise = null;
   let resultUrl = null;
+  let lastResult = null;
 
   function loadSql() {
     if (!sqlPromise) {
@@ -26,7 +27,7 @@
         return window.initSqlJs({ wasmBinary: await res.arrayBuffer() });
       })().catch(() => {
         sqlPromise = null;
-        throw new Error('não foi possível carregar o SQLite. Verifica a ligação à internet e tenta de novo.');
+        throw new Error(T('não foi possível carregar o SQLite. Verifica a ligação à internet e tenta de novo.'));
       });
     }
     return sqlPromise;
@@ -62,7 +63,7 @@
     return e;
   };
 
-  const num = (n) => n.toLocaleString('pt-PT');
+  const num = (n) => n.toLocaleString(I18n.locale);
 
   function status(text, isError) {
     $('status').textContent = text;
@@ -71,10 +72,14 @@
 
   function describeText(it) {
     if (it.error) return it.error;
-    if (!it.info) return 'A ler…';
+    if (!it.info) return T('A ler…');
     const { device, date, counts } = it.info;
-    const when = date ? new Date(date).toLocaleDateString('pt-PT') : 'data desconhecida';
-    return `${device || 'Aparelho'} · ${when} · ${num(counts.notes)} notas · ${num(counts.marks)} sublinhados`;
+    return T('{device} · {date} · Notas: {notes} · Sublinhados: {marks}', {
+      device: device || T('Aparelho'),
+      date: date ? new Date(date).toLocaleDateString(I18n.locale) : T('data desconhecida'),
+      notes: num(counts.notes),
+      marks: num(counts.marks),
+    });
   }
 
   function render() {
@@ -85,7 +90,7 @@
       const remove = el('button', '✕');
       remove.type = 'button';
       remove.disabled = busy;
-      remove.setAttribute('aria-label', 'Remover ' + it.file.name);
+      remove.setAttribute('aria-label', T('Remover {name}', { name: it.file.name }));
       remove.onclick = () => {
         items.splice(items.indexOf(it), 1);
         clearResult();
@@ -100,12 +105,24 @@
 
   function clearResult() {
     $('result').hidden = true;
+    lastResult = null;
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = null;
   }
 
   // Um ficheiro de cada vez, para não gastar demasiada memória no telemóvel.
   let queue = Promise.resolve();
+
+  function read(it) {
+    queue = queue.then(async () => {
+      try {
+        it.info = await window.Backup.describe(it.file, await opener());
+      } catch (err) {
+        it.error = err.message;
+      }
+      render();
+    });
+  }
 
   function add(files) {
     if (busy) return;
@@ -114,14 +131,7 @@
       const it = { file, info: null, error: '' };
       items.push(it);
       clearResult();
-      queue = queue.then(async () => {
-        try {
-          it.info = await window.Backup.describe(file, await opener());
-        } catch (err) {
-          it.error = err.message;
-        }
-        render();
-      });
+      read(it);
     }
     status('');
     render();
@@ -135,21 +145,22 @@
   function showResult({ name, blob, counts, totals }) {
     $('counts').replaceChildren(...Object.entries(LABELS).map(([k, label]) => {
       const tile = el('div');
-      tile.append(el('dt', label), el('dd', num(counts[k])));
+      tile.append(el('dt', T(label)), el('dd', num(counts[k])));
       return tile;
     }));
 
-    const notes = [];
-    if (totals.noteConflicts) notes.push(`${num(totals.noteConflicts)} notas tinham alterações diferentes: ficou a mais recente.`);
-    if (totals.noteCopies) notes.push(`${num(totals.noteCopies)} versões anteriores foram guardadas à parte, com “(versão anterior)” no título.`);
-    if (totals.fieldConflicts) notes.push(`${num(totals.fieldConflicts)} respostas escritas eram diferentes: ficou a do backup mais recente.`);
-    if (totals.bookmarksDropped) notes.push(`${num(totals.bookmarksDropped)} marcadores não couberam (máximo de 10 por publicação).`);
+    const notes = [
+      [totals.noteConflicts, 'Notas com alterações diferentes: {n} (ficou a mais recente).'],
+      [totals.noteCopies, 'Versões anteriores guardadas à parte: {n}, com “(versão anterior)” no título.'],
+      [totals.fieldConflicts, 'Respostas escritas diferentes: {n} (ficou a do backup mais recente).'],
+      [totals.bookmarksDropped, 'Marcadores que não couberam (máximo de 10 por publicação): {n}.'],
+    ].filter(([n]) => n).map(([n, text]) => T(text, { n: num(n) }));
     $('notes').replaceChildren(...notes.map((t) => el('li', t)));
 
     resultUrl = URL.createObjectURL(blob);
     $('download').href = resultUrl;
     $('download').download = name;
-    $('download').textContent = `Descarregar o ficheiro (${num(Math.max(1, Math.round(blob.size / 1e6)))} MB)`;
+    $('download').textContent = T('Descarregar o ficheiro ({size} MB)', { size: num(Math.max(1, Math.round(blob.size / 1e6))) });
 
     const file = new File([blob], name, { type: blob.type });
     const canShare = !!navigator.canShare && navigator.canShare({ files: [file] });
@@ -157,8 +168,22 @@
     $('share').onclick = () => navigator.share({ files: [file] }).catch(() => {});
 
     $('result').hidden = false;
-    $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    lastResult = { name, blob, counts, totals };
   }
+
+  window.addEventListener('langchange', () => {
+    status('');
+    if (lastResult) {
+      URL.revokeObjectURL(resultUrl);
+      showResult(lastResult);
+    }
+    // Os erros já estavam escritos na outra língua: ler esses ficheiros de novo.
+    for (const it of items.filter((x) => x.error)) {
+      it.error = '';
+      read(it);
+    }
+    render();
+  });
 
   $('merge').onclick = async () => {
     busy = true;
@@ -171,8 +196,9 @@
       });
       status('');
       showResult(result);
+      $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      status('Não foi possível juntar: ' + err.message, true);
+      status(T('Não foi possível juntar: {error}', { error: err.message }), true);
     }
     busy = false;
     render();
@@ -193,7 +219,7 @@
   });
 
   if (!window.DecompressionStream || !window.CompressionStream || !window.crypto?.subtle) {
-    status('Este navegador é demasiado antigo ou a página não está em https. Atualiza o navegador (no iPhone, iOS 16.4 ou mais recente).', true);
+    status(T('Este navegador é demasiado antigo ou a página não está em https. Atualiza o navegador (no iPhone, iOS 16.4 ou mais recente).'), true);
     $('input').disabled = true;
   } else {
     loadSql().catch((err) => status(err.message, true));

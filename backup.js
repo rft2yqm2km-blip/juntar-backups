@@ -3,6 +3,8 @@
 (function (g) {
   'use strict';
 
+  const t = (text, values) => (g.T ? g.T(text, values) : text.replace(/\{(\w+)\}/g, (m, k) => values?.[k] ?? m));
+
   const DB = 'userData.db';
   const THUMB = 'default_thumbnail.png';
   const reserved = (name) => ['userdata.db', 'manifest.json'].includes(String(name).toLowerCase());
@@ -11,10 +13,10 @@
     try {
       const entries = await g.Zip.read(file);
       const m = entries.get('manifest.json');
-      if (!m) throw new Error('falta o manifest.json; não parece ser um backup do JW Library');
+      if (!m) throw new Error(t('falta o manifest.json; não parece ser um backup do JW Library'));
       const manifest = JSON.parse(new TextDecoder().decode(await g.Zip.extract(m)));
       const info = manifest.userDataBackup;
-      if (!info || (info.databaseName || DB) !== DB || !entries.get(DB)) throw new Error('falta a base de dados');
+      if (!info || (info.databaseName || DB) !== DB || !entries.get(DB)) throw new Error(t('falta a base de dados'));
       return { file, entries, manifest };
     } catch (err) {
       throw new Error(`${file.name}: ${err.message}`);
@@ -27,7 +29,7 @@
     try {
       g.Merge.validate(db);
       const paths = db.all('SELECT FilePath FROM IndependentMedia').map((m) => m.FilePath);
-      if (paths.some(reserved)) throw new Error('a base de dados tem nomes de ficheiros não permitidos');
+      if (paths.some(reserved)) throw new Error(t('a base de dados tem nomes de ficheiros não permitidos'));
       return { db, paths };
     } catch (err) {
       db.close();
@@ -42,15 +44,15 @@
   const stamp = (d) => d.toISOString().replace(/\.\d+Z$/, '+0000');
 
   async function merge(files, openDb, { progress = () => {}, keepOld = true } = {}) {
-    if (files.length < 2) throw new Error('escolhe pelo menos dois ficheiros');
-    progress('A ler os ficheiros…');
+    if (files.length < 2) throw new Error(t('escolhe pelo menos dois ficheiros'));
+    progress(t('A ler os ficheiros…'));
     const backups = [];
     for (const f of files) backups.push(await open(f));
     backups.sort((a, b) => time(b) - time(a)); // mais recente primeiro
 
     const versions = new Set(backups.map((b) => b.manifest.userDataBackup.schemaVersion));
     if (versions.size > 1) {
-      throw new Error('os backups são de versões diferentes. Atualiza o JW Library em todos os aparelhos e cria os backups de novo.');
+      throw new Error(t('os backups são de versões diferentes. Atualiza o JW Library em todos os aparelhos e cria os backups de novo.'));
     }
 
     const [base, ...rest] = backups;
@@ -66,14 +68,14 @@
       const totals = {};
 
       for (const b of rest) {
-        progress(`A juntar ${b.file.name}…`);
+        progress(t('A juntar {name}…', { name: b.file.name }));
         const { db: src } = await database(b, openDb);
         try {
           const { stats, copies } = g.Merge.mergeInto(dst, src, { keepOld });
           for (const k in stats) totals[k] = (totals[k] || 0) + stats[k];
           for (const { from, to } of copies) {
             const entry = b.entries.get(from);
-            if (!entry) throw new Error(`${b.file.name}: falta o ficheiro multimédia ${from}`);
+            if (!entry) throw new Error(t('{name}: falta o ficheiro multimédia {file}', { name: b.file.name, file: from }));
             media.set(to, entry);
           }
           if (!media.has(THUMB) && b.entries.has(THUMB)) media.set(THUMB, b.entries.get(THUMB));
@@ -82,14 +84,14 @@
         }
       }
 
-      progress('A verificar o resultado…');
+      progress(t('A verificar o resultado…'));
       g.Merge.check(dst);
       const counts = g.Merge.count(dst);
       const bytes = dst.export();
 
-      progress('A criar o ficheiro final…');
+      progress(t('A criar o ficheiro final…'));
       const now = new Date();
-      const name = `UserdataBackup_${now.toISOString().slice(0, 10)}_Unido.jwlibrary`;
+      const name = `UserdataBackup_${now.toISOString().slice(0, 10)}_${t('Unido')}.jwlibrary`;
       const manifest = {
         name,
         creationDate: stamp(now),
@@ -98,7 +100,7 @@
         userDataBackup: {
           ...base.manifest.userDataBackup,
           databaseName: DB,
-          deviceName: 'Unido',
+          deviceName: t('Unido'),
           lastModifiedDate: stamp(now),
           hash: hex(await g.crypto.subtle.digest('SHA-256', bytes)),
         },

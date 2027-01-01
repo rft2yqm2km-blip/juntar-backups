@@ -4,6 +4,8 @@
 (function (g) {
   'use strict';
 
+  const t = (text, values) => (g.T ? g.T(text, values) : text.replace(/\{(\w+)\}/g, (m, k) => values?.[k] ?? m));
+
   const key = (...v) => JSON.stringify(v.map((x) => (x === undefined ? null : x)));
 
   // O iPhone grava o SHA-256 sem os zeros à esquerda de cada byte; outros aparelhos
@@ -27,7 +29,7 @@
     const cols = Object.keys(row);
     // Os nomes vêm do outro ficheiro: só se aceitam colunas que o destino já tem.
     if (!cols.every((c) => columns(db, table).has(c))) {
-      throw new Error('um dos backups tem colunas desconhecidas. Atualiza o JW Library e cria os backups de novo.');
+      throw new Error(t('um dos backups tem colunas desconhecidas. Atualiza o JW Library e cria os backups de novo.'));
     }
     db.run(
       `INSERT INTO ${quote(table)} (${cols.map(quote).join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
@@ -185,7 +187,7 @@
           }
           // Só vale a pena guardar a versão antiga se tiver texto que a nova já não tem.
           if (keepOld && !flat(recent.Content).includes(flat(old.Content))) {
-            const Title = `${old.Title || ''} (versão anterior)`.trim();
+            const Title = `${old.Title || ''} ${t('(versão anterior)')}`.trim();
             const there = dst.all('SELECT 1 FROM Note WHERE LocationId IS ? AND Title IS ? AND Content IS ?',
               [same.LocationId, Title, old.Content]);
             if (!there.length) {
@@ -216,10 +218,10 @@
   function mergeTags(dst, src) {
     const map = new Map();
     const have = new Map(dst.all('SELECT * FROM Tag').map((t) => [key(t.Type, t.Name), t.TagId]));
-    for (const t of src.all('SELECT * FROM Tag')) {
-      const k = key(t.Type, t.Name);
-      if (!have.has(k)) have.set(k, insert(dst, 'Tag', without(t, 'TagId')));
-      map.set(t.TagId, have.get(k));
+    for (const tag of src.all('SELECT * FROM Tag')) {
+      const k = key(tag.Type, tag.Name);
+      if (!have.has(k)) have.set(k, insert(dst, 'Tag', without(tag, 'TagId')));
+      map.set(tag.TagId, have.get(k));
     }
     return map;
   }
@@ -379,7 +381,7 @@
         : (type === 'table' && /^CREATE TABLE [\w"'`\[]/i.test(flat)) ||
           (type === 'index' && /^CREATE (?:UNIQUE )?INDEX [\w"'`\[]/i.test(flat)) ||
           (type === 'trigger' && SAFE_TRIGGER.test(flat));
-      if (!ok) throw new Error('a base de dados tem conteúdo que o JW Library não cria, por isso foi recusada');
+      if (!ok) throw new Error(t('a base de dados tem conteúdo que o JW Library não cria, por isso foi recusada'));
     }
   }
 
@@ -419,7 +421,7 @@
 
   function check(db) {
     if (db.all('PRAGMA foreign_key_check').length || db.all('PRAGMA integrity_check')[0].integrity_check !== 'ok') {
-      throw new Error('a verificação final da base de dados falhou, por isso não foi criado nenhum ficheiro');
+      throw new Error(t('a verificação final da base de dados falhou, por isso não foi criado nenhum ficheiro'));
     }
   }
 
