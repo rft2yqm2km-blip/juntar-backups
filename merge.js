@@ -1,0 +1,395 @@
+// Motor de junção: acrescenta o conteúdo de uma base de dados (src) a outra (dst).
+// dst é sempre o backup mais recente, por isso ganha em caso de conflito.
+// "db" é um objeto com all(sql, params) -> linhas e run(sql, params).
+(function (g) {
+  'use strict';
+
+  const key = (...v) => JSON.stringify(v.map((x) => (x === undefined ? null : x)));
+
+  // O iPhone grava o SHA-256 sem os zeros à esquerda de cada byte; outros aparelhos
+  // podem gravar os 64 caracteres. Normaliza para os poder comparar.
+  const normHash = (h) => {
+    const s = String(h).toLowerCase();
+    return s.length === 64 ? s.match(/../g).map((p) => p.replace(/^0/, '')).join('') : s;
+  };
+
+  function insert(db, table, row) {
+    const cols = Object.keys(row);
+    db.run(
+      `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+      cols.map((c) => row[c])
+    );
+    return db.all('SELECT last_insert_rowid() AS id')[0].id;
+  }
+
+  const without = (row, ...cols) => {
+    const copy = { ...row };
+    for (const c of cols) delete copy[c];
+    return copy;
+  };
+
+  function groupBy(rows, col) {
+    const m = new Map();
+    for (const r of rows) {
+      if (!m.has(r[col])) m.set(r[col], []);
+      m.get(r[col]).push(r);
+    }
+    return m;
+  }
+
+  // Índice com repetições: cada elemento já existente só pode "casar" uma vez.
+  function multiset(pairs) {
+    const m = new Map();
+    for (const [k, v] of pairs) {
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(v);
+    }
+    return { take: (k) => m.get(k)?.shift() };
+  }
+
+  const locationKey = (l) => key(l.BookNumber, l.ChapterNumber, l.DocumentId, l.Track, l.IssueTagNumber,
+    l.KeySymbol, l.MepsLanguage, l.Type, l.Specialty, l.Edition);
+
+  function mergeLocations(dst, src) {
+    const map = new Map();
+    const have = new Map(dst.all('SELECT * FROM Location').map((l) => [locationKey(l), l]));
+    for (const l of src.all('SELECT * FROM Location')) {
+      const k = locationKey(l);
+      let found = have.get(k);
+      if (!found) {
+        try {
+          const id = insert(dst, 'Location', without(l, 'LocationId'));
+          found = { ...l, LocationId: id };
+        } catch (err) {
+          found = dst.all(
+            'SELECT * FROM Location WHERE BookNumber IS ? AND ChapterNumber IS ? AND KeySymbol IS ? AND MepsLanguage IS ? AND Type IS ?',
+            [l.BookNumber, l.ChapterNumber, l.KeySymbol, l.MepsLanguage, l.Type]
+          )[0];
+          if (!found) throw err;
+        }
+        have.set(k, found);
+      } else if (!found.Title && l.Title) {
+        dst.run('UPDATE Location SET Title = ? WHERE LocationId = ?', [l.Title, found.LocationId]);
+      }
+      map.set(l.LocationId, found.LocationId);
+    }
+    return map;
+  }
+
+  const overlaps = (a, b) => {
+    if (a.BlockType !== b.BlockType || a.Identifier !== b.Identifier) return false;
+    if (a.StartToken === null || a.EndToken === null || b.StartToken === null || b.EndToken === null) {
+      return a.StartToken === b.StartToken && a.EndToken === b.EndToken;
+    }
+    return a.StartToken <= b.EndToken && b.StartToken <= a.EndToken;
+  };
+
+  // Sublinhados: o mesmo GUID é o mesmo sublinhado; sublinhados diferentes sobre as
+  // mesmas palavras são unidos num só (fica a cor do backup mais recente).
+  function mergeMarks(dst, src, locMap, stats) {
+    const map = new Map();       // UserMarkId origem -> destino
+    const alias = new Map();     // sublinhado removido -> sublinhado que o absorveu
+    const resolve = (id) => { while (alias.has(id)) id = alias.get(id); return id; };
+
+    const guids = new Map(dst.all('SELECT UserMarkId, UserMarkGuid FROM UserMark').map((m) => [m.UserMarkGuid, m.UserMarkId]));
+    const ranges = groupBy(dst.all('SELECT * FROM BlockRange'), 'UserMarkId');
+    const byLocation = new Map();
+    for (const m of dst.all('SELECT UserMarkId, LocationId FROM UserMark')) {
+      if (!byLocation.has(m.LocationId)) byLocation.set(m.LocationId, new Set());
+      byLocation.get(m.LocationId).add(m.UserMarkId);
+    }
+    const srcRanges = groupBy(src.all('SELECT * FROM BlockRange'), 'UserMarkId');
+
+    for (const m of src.all('SELECT * FROM UserMark')) {
+      if (guids.has(m.UserMarkGuid)) {
+        map.set(m.UserMarkId, guids.get(m.UserMarkGuid));
+        continue;
+      }
+      const locationId = locMap.get(m.LocationId);
+      const mine = srcRanges.get(m.UserMarkId) || [];
+      const hits = [...(byLocation.get(locationId) || [])].filter((id) =>
+        (ranges.get(id) || []).some((a) => mine.some((b) => overlaps(a, b))));
+
+      if (!hits.length) {
+        const id = insert(dst, 'UserMark', { ...without(m, 'UserMarkId'), LocationId: locationId });
+        for (const r of mine) insert(dst, 'BlockRange', { ...without(r, 'BlockRangeId'), UserMarkId: id });
+        map.set(m.UserMarkId, id);
+        stats.marksAdded++;
+        continue;
+      }
+
+      const [winner, ...others] = hits;
+      const union = new Map();
+      for (const r of [...hits.flatMap((id) => ranges.get(id) || []), ...mine]) {
+        const k = key(r.BlockType, r.Identifier);
+        const u = union.get(k);
+        if (!u) union.set(k, { BlockType: r.BlockType, Identifier: r.Identifier, StartToken: r.StartToken, EndToken: r.EndToken });
+        else if (r.StartToken !== null && r.EndToken !== null) {
+          u.StartToken = u.StartToken === null ? r.StartToken : Math.min(u.StartToken, r.StartToken);
+          u.EndToken = u.EndToken === null ? r.EndToken : Math.max(u.EndToken, r.EndToken);
+        }
+      }
+      for (const id of hits) dst.run('DELETE FROM BlockRange WHERE UserMarkId = ?', [id]);
+      for (const id of others) {
+        dst.run('UPDATE Note SET UserMarkId = ? WHERE UserMarkId = ?', [winner, id]);
+        dst.run('DELETE FROM UserMark WHERE UserMarkId = ?', [id]);
+        byLocation.get(locationId).delete(id);
+        ranges.delete(id);
+        alias.set(id, winner);
+      }
+      const merged = [...union.values()].map((r) => ({ ...r, UserMarkId: winner }));
+      for (const r of merged) insert(dst, 'BlockRange', r);
+      ranges.set(winner, merged);
+      map.set(m.UserMarkId, winner);
+      stats.marksJoined++;
+    }
+    return { get: (id) => (map.has(id) ? resolve(map.get(id)) : null) };
+  }
+
+  function mergeNotes(dst, src, locMap, markMap, stats, { keepOld, uuid }) {
+    const map = new Map();
+    const existing = dst.all('SELECT * FROM Note');
+    const byGuid = new Map(existing.map((n) => [n.Guid, n]));
+    const srcGuids = new Set(src.all('SELECT Guid FROM Note').map((n) => n.Guid));
+    const content = (n, loc) => key(loc, n.BlockType, n.BlockIdentifier, n.Title, n.Content);
+    const twins = multiset(existing.filter((n) => !srcGuids.has(n.Guid)).map((n) => [content(n, n.LocationId), n]));
+    const flat = (s) => (s || '').replace(/\s+/g, ' ').trim();
+
+    for (const n of src.all('SELECT * FROM Note')) {
+      const LocationId = n.LocationId === null ? null : locMap.get(n.LocationId);
+      const UserMarkId = n.UserMarkId === null ? null : markMap.get(n.UserMarkId);
+      const same = byGuid.get(n.Guid);
+      if (same) {
+        map.set(n.NoteId, same.NoteId);
+        if (same.Title !== n.Title || same.Content !== n.Content) {
+          stats.noteConflicts++;
+          const srcIsNewer = Date.parse(n.LastModified) > Date.parse(same.LastModified);
+          const [old, recent] = srcIsNewer ? [same, n] : [n, same];
+          if (srcIsNewer) {
+            dst.run('UPDATE Note SET Title = ?, Content = ?, LastModified = ? WHERE NoteId = ?',
+              [n.Title, n.Content, n.LastModified, same.NoteId]);
+          }
+          // Só vale a pena guardar a versão antiga se tiver texto que a nova já não tem.
+          if (keepOld && !flat(recent.Content).includes(flat(old.Content))) {
+            const Title = `${old.Title || ''} (versão anterior)`.trim();
+            const there = dst.all('SELECT 1 FROM Note WHERE LocationId IS ? AND Title IS ? AND Content IS ?',
+              [same.LocationId, Title, old.Content]);
+            if (!there.length) {
+              const Guid = uuid();
+              insert(dst, 'Note', {
+                ...without(old, 'NoteId'), Title,
+                Guid: n.Guid === n.Guid.toUpperCase() ? Guid.toUpperCase() : Guid,
+                LocationId: same.LocationId, UserMarkId: same.UserMarkId,
+                BlockType: same.BlockType, BlockIdentifier: same.BlockIdentifier,
+              });
+              stats.noteCopies++;
+            }
+          }
+        }
+        continue;
+      }
+      const twin = twins.take(content(n, LocationId));
+      if (twin) {
+        map.set(n.NoteId, twin.NoteId);
+        continue;
+      }
+      map.set(n.NoteId, insert(dst, 'Note', { ...without(n, 'NoteId'), LocationId, UserMarkId }));
+      stats.notesAdded++;
+    }
+    return map;
+  }
+
+  function mergeTags(dst, src) {
+    const map = new Map();
+    const have = new Map(dst.all('SELECT * FROM Tag').map((t) => [key(t.Type, t.Name), t.TagId]));
+    for (const t of src.all('SELECT * FROM Tag')) {
+      const k = key(t.Type, t.Name);
+      if (!have.has(k)) have.set(k, insert(dst, 'Tag', without(t, 'TagId')));
+      map.set(t.TagId, have.get(k));
+    }
+    return map;
+  }
+
+  // Ficheiros multimédia. Devolve o mapa FilePath origem -> destino e a lista a copiar.
+  function mergeMedia(dst, src, uuid) {
+    const paths = new Map();
+    const ids = new Map();
+    const copies = [];
+    const existing = dst.all('SELECT * FROM IndependentMedia');
+    const byPath = new Map(existing.map((m) => [m.FilePath, m]));
+    const byHash = new Map(existing.map((m) => [key(normHash(m.Hash), m.MimeType), m]));
+    for (const m of src.all('SELECT * FROM IndependentMedia')) {
+      const same = byPath.get(m.FilePath);
+      const found = same && normHash(same.Hash) === normHash(m.Hash) ? same : byHash.get(key(normHash(m.Hash), m.MimeType));
+      if (found) {
+        paths.set(m.FilePath, found.FilePath);
+        ids.set(m.IndependentMediaId, found.IndependentMediaId);
+        continue;
+      }
+      let FilePath = m.FilePath;
+      if (same) FilePath = uuid() + (/\.[^.]+$/.exec(m.FilePath)?.[0] || '');
+      ids.set(m.IndependentMediaId, insert(dst, 'IndependentMedia', { ...without(m, 'IndependentMediaId'), FilePath }));
+      paths.set(m.FilePath, FilePath);
+      copies.push({ from: m.FilePath, to: FilePath });
+    }
+    return { paths, ids, copies };
+  }
+
+  // Tudo o que define um item de lista de reprodução, para reconhecer repetidos.
+  function describeItems(db, mediaHash, locId, tagId) {
+    const media = groupBy(db.all('SELECT * FROM PlaylistItemIndependentMediaMap'), 'PlaylistItemId');
+    const locations = groupBy(db.all('SELECT * FROM PlaylistItemLocationMap'), 'PlaylistItemId');
+    const markers = groupBy(db.all('SELECT * FROM PlaylistItemMarker'), 'PlaylistItemId');
+    const verses = groupBy(db.all('SELECT * FROM PlaylistItemMarkerBibleVerseMap'), 'PlaylistItemMarkerId');
+    const paragraphs = groupBy(db.all('SELECT * FROM PlaylistItemMarkerParagraphMap'), 'PlaylistItemMarkerId');
+    const tags = groupBy(db.all('SELECT * FROM TagMap WHERE PlaylistItemId IS NOT NULL'), 'PlaylistItemId');
+    const hashByPath = new Map(db.all('SELECT FilePath, Hash FROM IndependentMedia').map((m) => [m.FilePath, normHash(m.Hash)]));
+    const accuracy = new Map(db.all('SELECT * FROM PlaylistItemAccuracy').map((a) => [a.PlaylistItemAccuracyId, a.Description]));
+
+    return db.all('SELECT * FROM PlaylistItem').map((item) => {
+      const id = item.PlaylistItemId;
+      const own = {
+        media: media.get(id) || [],
+        locations: locations.get(id) || [],
+        markers: (markers.get(id) || []).map((m) => ({
+          marker: m,
+          verses: verses.get(m.PlaylistItemMarkerId) || [],
+          paragraphs: paragraphs.get(m.PlaylistItemMarkerId) || [],
+        })),
+      };
+      const signature = key(
+        (tags.get(id) || []).map((t) => tagId(t.TagId)).sort(),
+        item.Label, item.StartTrimOffsetTicks, item.EndTrimOffsetTicks, accuracy.get(item.Accuracy), item.EndAction,
+        hashByPath.get(item.ThumbnailFilePath),
+        own.media.map((m) => key(mediaHash.get(m.IndependentMediaId), m.DurationTicks)).sort(),
+        own.locations.map((l) => key(locId(l.LocationId), l.MajorMultimediaType, l.BaseDurationTicks)).sort(),
+        own.markers.map((m) => key(m.marker.Label, m.marker.StartTimeTicks, m.marker.DurationTicks)).sort()
+      );
+      return { item, signature, accuracy: accuracy.get(item.Accuracy), ...own };
+    });
+  }
+
+  const hashes = (db) => new Map(db.all('SELECT IndependentMediaId, Hash FROM IndependentMedia').map((m) => [m.IndependentMediaId, normHash(m.Hash)]));
+
+  function mergePlaylistItems(dst, src, { locMap, tagMap, media, dstItems, stats }) {
+    const map = new Map();
+    const have = multiset(dstItems.map((d) => [d.signature, d.item.PlaylistItemId]));
+    const accuracy = new Map(dst.all('SELECT * FROM PlaylistItemAccuracy').map((a) => [a.Description, a.PlaylistItemAccuracyId]));
+
+    for (const s of describeItems(src, hashes(src), (id) => locMap.get(id), (id) => tagMap.get(id))) {
+      const found = have.take(s.signature);
+      if (found !== undefined) {
+        map.set(s.item.PlaylistItemId, found);
+        continue;
+      }
+      if (!accuracy.has(s.accuracy)) accuracy.set(s.accuracy, insert(dst, 'PlaylistItemAccuracy', { Description: s.accuracy }));
+      const thumb = s.item.ThumbnailFilePath;
+      const PlaylistItemId = insert(dst, 'PlaylistItem', {
+        ...without(s.item, 'PlaylistItemId'),
+        Accuracy: accuracy.get(s.accuracy),
+        ThumbnailFilePath: thumb === null ? null : media.paths.get(thumb) ?? thumb,
+      });
+      for (const m of s.media) {
+        dst.run('INSERT OR IGNORE INTO PlaylistItemIndependentMediaMap (PlaylistItemId, IndependentMediaId, DurationTicks) VALUES (?,?,?)',
+          [PlaylistItemId, media.ids.get(m.IndependentMediaId), m.DurationTicks]);
+      }
+      for (const l of s.locations) {
+        insert(dst, 'PlaylistItemLocationMap', { ...l, PlaylistItemId, LocationId: locMap.get(l.LocationId) });
+      }
+      for (const { marker, verses, paragraphs } of s.markers) {
+        const PlaylistItemMarkerId = insert(dst, 'PlaylistItemMarker', { ...without(marker, 'PlaylistItemMarkerId'), PlaylistItemId });
+        for (const v of verses) insert(dst, 'PlaylistItemMarkerBibleVerseMap', { ...v, PlaylistItemMarkerId });
+        for (const p of paragraphs) insert(dst, 'PlaylistItemMarkerParagraphMap', { ...p, PlaylistItemMarkerId });
+      }
+      map.set(s.item.PlaylistItemId, PlaylistItemId);
+      stats.playlistAdded++;
+    }
+    return map;
+  }
+
+  function mergeBookmarks(dst, src, locMap, stats) {
+    for (const b of src.all('SELECT * FROM Bookmark ORDER BY PublicationLocationId, Slot')) {
+      const row = {
+        ...without(b, 'BookmarkId'),
+        LocationId: locMap.get(b.LocationId),
+        PublicationLocationId: locMap.get(b.PublicationLocationId),
+      };
+      const there = dst.all('SELECT * FROM Bookmark WHERE PublicationLocationId = ?', [row.PublicationLocationId]);
+      if (there.some((x) => x.LocationId === row.LocationId && x.BlockType === row.BlockType && x.BlockIdentifier === row.BlockIdentifier)) continue;
+      const used = new Set(there.map((x) => x.Slot));
+      if (used.has(row.Slot)) row.Slot = [...Array(10).keys()].find((s) => !used.has(s));
+      if (row.Slot === undefined) { stats.bookmarksDropped++; continue; }
+      insert(dst, 'Bookmark', row);
+      stats.bookmarksAdded++;
+    }
+  }
+
+  function mergeTagMap(dst, src, { tagMap, locMap, noteMap, itemMap }) {
+    for (const t of src.all('SELECT * FROM TagMap ORDER BY TagId, Position')) {
+      const TagId = tagMap.get(t.TagId);
+      const col = t.NoteId !== null ? 'NoteId' : t.LocationId !== null ? 'LocationId' : 'PlaylistItemId';
+      const ref = { NoteId: noteMap, LocationId: locMap, PlaylistItemId: itemMap }[col].get(t[col]);
+      if (dst.all(`SELECT 1 FROM TagMap WHERE TagId = ? AND "${col}" = ?`, [TagId, ref]).length) continue;
+      const Position = dst.all('SELECT COALESCE(MAX(Position) + 1, 0) AS p FROM TagMap WHERE TagId = ?', [TagId])[0].p;
+      insert(dst, 'TagMap', { [col]: ref, TagId, Position });
+    }
+  }
+
+  function mergeInputFields(dst, src, locMap, stats) {
+    for (const f of src.all('SELECT * FROM InputField')) {
+      const LocationId = locMap.get(f.LocationId);
+      const there = dst.all('SELECT Value FROM InputField WHERE LocationId = ? AND TextTag = ?', [LocationId, f.TextTag])[0];
+      if (!there) {
+        insert(dst, 'InputField', { ...f, LocationId });
+        stats.fieldsAdded++;
+      } else if (there.Value !== f.Value) {
+        stats.fieldConflicts++;
+        if (there.Value === '') {
+          dst.run('UPDATE InputField SET Value = ? WHERE LocationId = ? AND TextTag = ?', [f.Value, LocationId, f.TextTag]);
+        }
+      }
+    }
+  }
+
+  function mergeInto(dst, src, { keepOld = true, uuid = () => g.crypto.randomUUID() } = {}) {
+    const stats = {
+      notesAdded: 0, noteConflicts: 0, noteCopies: 0, marksAdded: 0, marksJoined: 0, bookmarksAdded: 0, bookmarksDropped: 0,
+      fieldsAdded: 0, fieldConflicts: 0, playlistAdded: 0, mediaAdded: 0,
+    };
+    dst.run('BEGIN');
+    try {
+      const locMap = mergeLocations(dst, src);
+      const tagMap = mergeTags(dst, src);
+      // Os itens já existentes são descritos antes de juntar multimédia.
+      const dstItems = describeItems(dst, hashes(dst), (id) => id, (id) => id);
+      const media = mergeMedia(dst, src, uuid);
+      stats.mediaAdded = media.copies.length;
+      const markMap = mergeMarks(dst, src, locMap, stats);
+      const noteMap = mergeNotes(dst, src, locMap, markMap, stats, { keepOld, uuid });
+      const itemMap = mergePlaylistItems(dst, src, { locMap, tagMap, media, dstItems, stats });
+      mergeBookmarks(dst, src, locMap, stats);
+      mergeTagMap(dst, src, { tagMap, locMap, noteMap, itemMap });
+      mergeInputFields(dst, src, locMap, stats);
+      dst.run('UPDATE LastModified SET LastModified = ?', [new Date().toISOString().replace(/\.\d+Z$/, 'Z')]);
+      dst.run('COMMIT');
+      return { stats, copies: media.copies };
+    } catch (err) {
+      dst.run('ROLLBACK');
+      throw err;
+    }
+  }
+
+  const COUNTS = {
+    notes: 'Note', marks: 'UserMark', bookmarks: 'Bookmark', tags: 'Tag', fields: 'InputField', playlist: 'PlaylistItem',
+  };
+  const count = (db) => Object.fromEntries(Object.entries(COUNTS).map(
+    ([k, t]) => [k, db.all(`SELECT COUNT(*) AS n FROM "${t}"`)[0].n]));
+
+  function check(db) {
+    if (db.all('PRAGMA foreign_key_check').length || db.all('PRAGMA integrity_check')[0].integrity_check !== 'ok') {
+      throw new Error('a verificação final da base de dados falhou, por isso não foi criado nenhum ficheiro');
+    }
+  }
+
+  g.Merge = { mergeInto, count, check };
+})(globalThis);
