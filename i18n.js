@@ -22,6 +22,25 @@
     hint: 'Tap here or drag them in. You need at least two.',
     keepold: 'If the same note or answer was changed in different ways, also keep the previous version',
     mirror: 'My devices use different Bibles: copy highlights to both <small>New World Translation and Study Bible. JW Library already shows notes in both.</small>',
+    exshow: 'See example',
+    exkeep: `<p>You have the same note on both devices. On your phone you changed it to “Pray in the morning” and later, on your tablet, to “Pray at night”.</p>
+<div class="case"><b>Unticked</b>
+<p>Prayer: Pray at night</p></div>
+<div class="case"><b>Ticked</b>
+<p>Prayer: Pray at night<br>Prayer (previous version): Pray in the morning</p></div>
+<p>Different notes are always all kept, ticked or not.</p>`,
+    exmirror: `<p>On your phone (New World Translation) you highlight “In the beginning”. On your tablet (Study Bible) you highlight “created the heavens”.</p>
+<div class="case"><b>Unticked</b>
+<small>New World Translation</small>
+<p><mark class="hl-y">In the beginning</mark> God created the heavens and the earth.</p>
+<small>Study Bible</small>
+<p>In the beginning God <mark class="hl-g">created the heavens</mark> and the earth.</p></div>
+<div class="case"><b>Ticked</b>
+<small>New World Translation</small>
+<p><mark class="hl-y">In the beginning</mark> God <mark class="hl-g">created the heavens</mark> and the earth.</p>
+<small>Study Bible</small>
+<p><mark class="hl-y">In the beginning</mark> God <mark class="hl-g">created the heavens</mark> and the earth.</p></div>
+<p>Notes show in both Bibles, ticked or not.</p>`,
     merge: 'Merge',
     done: 'Done!',
     share: 'Share / open in another app',
