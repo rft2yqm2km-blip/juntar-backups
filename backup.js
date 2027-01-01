@@ -60,7 +60,7 @@
 
   const stamp = (d) => d.toISOString().replace(/\.\d+Z$/, '+0000');
 
-  async function merge(files, openDb, { progress = () => {}, keepOld = true } = {}) {
+  async function merge(files, openDb, { progress = () => {}, keepOld = true, mirror = false } = {}) {
     if (files.length < 2) throw fail(t('escolhe pelo menos dois ficheiros'));
     progress(t('A ler os ficheiros…'));
     const backups = [];
@@ -100,6 +100,8 @@
           src.close();
         }
       }
+
+      if (mirror) Object.assign(totals, g.Merge.mirrorBibles(dst, { keepOld }));
 
       progress(t('A verificar o resultado…'));
       g.Merge.check(dst);
