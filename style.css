@@ -32,6 +32,8 @@ h1 em { font-style:normal; color:#a9bbff; }
 .hero p { margin:0 auto; max-width:30rem; color:rgb(255 255 255 / .82); font-size:1.05rem; }
 .cta { display:inline-block; margin-top:1.4rem; padding:.75rem 1.6rem; border-radius:99px; background:#fff; color:#1c2a6b; font-weight:650; text-decoration:none; box-shadow:0 10px 24px -10px rgb(0 0 0 / .6); }
 .cta:hover { background:#e8edff; }
+.cta.ghost { margin-left:.6rem; background:transparent; color:#fff; border:1px solid rgb(255 255 255 / .55); box-shadow:none; }
+.cta.ghost:hover { background:rgb(255 255 255 / .12); }
 @media (min-width: 56rem) {
   .hero-grid { grid-template-columns:5fr 6fr; gap:2rem; }
   .hero-text { text-align:left; }
@@ -139,5 +141,6 @@ dd { margin:0; font-size:1.45rem; font-weight:700; font-variant-numeric:tabular-
 .install p { margin:0 0 .6rem; color:var(--soft); font-size:.92rem; }
 .install p:last-child { margin-bottom:0; }
 .install button { margin-top:0; }
+.how-install:not([hidden]) { margin-top:.8rem; }
 .install-icon { display:grid; place-items:center; width:2.75rem; height:2.75rem; flex:none; border-radius:12px; background:var(--tint); color:var(--accent); }
 footer { margin-top:1.5rem; text-align:center; color:var(--soft); font-size:.8rem; }

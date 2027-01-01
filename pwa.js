@@ -1,38 +1,39 @@
-// Botão "Instalar". No Android e no computador o navegador tem uma janela própria;
-// no iPhone e no iPad a instalação faz-se pelo menu de partilha do Safari.
+// Botão "Instalar a app". No Android e no Chrome do computador o navegador tem uma janela
+// própria; nos outros (como o iPhone) só se instala pelo menu, e o botão mostra os passos.
 (function () {
   'use strict';
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  const card = document.getElementById('install');
-  const button = document.getElementById('install-button');
+  const $ = (id) => document.getElementById(id);
+  const hide = () => { $('install').hidden = true; $('hero-install').hidden = true; };
   const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  if (installed) return;
+  if (installed) return hide();
 
-  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  const ua = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const how = apple ? 'how-ios'
+    : /Android/.test(ua) ? 'how-android'
+    : /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua) ? 'how-mac'
+    : 'how-desktop';
   let prompt = null;
-
-  if (apple) {
-    card.hidden = false;
-    document.getElementById('install-ios').hidden = false;
-  }
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     prompt = e;
-    card.hidden = false;
-    button.hidden = false;
+    $(how).hidden = true;
   });
 
-  button.addEventListener('click', async () => {
-    if (!prompt) return;
-    prompt.prompt();
-    await prompt.userChoice;
+  async function install() {
+    if (!prompt) { $(how).hidden = false; return; }
+    const event = prompt;
     prompt = null;
-    button.hidden = true;
-  });
+    event.prompt();
+    await event.userChoice;
+  }
 
-  window.addEventListener('appinstalled', () => { card.hidden = true; });
+  $('install-button').addEventListener('click', install);
+  $('hero-install').addEventListener('click', install);
+  window.addEventListener('appinstalled', hide);
 })();

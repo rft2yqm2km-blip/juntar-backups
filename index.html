@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Backups">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c2a5e'/%3E%3Cpath d='M9 8v4c0 5 7 5 7 10v3M23 8v4c0 5-7 5-7 10' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M12 22l4 4 4-4' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="hero">
@@ -29,6 +29,7 @@
     <h1 data-i18n="h1">Os teus backups, <em>num só ficheiro</em></h1>
     <p data-i18n="lead">Junta as cópias de segurança do JW Library de todos os teus dispositivos e restaura tudo em todos eles. Assim nunca perdes nada e estudas em todo o lado.</p>
     <a class="cta" href="#anexar" data-i18n="cta">Começar agora</a>
+    <a class="cta ghost" href="#install" id="hero-install" data-i18n="heroinstall">Instalar a app</a>
     </div>
     <svg class="art" viewBox="0 0 640 380" role="img" aria-label="As cópias do tablet e do telemóvel juntam-se num só ficheiro">
       <ellipse class="glow" cx="320" cy="200" rx="270" ry="160"/>
@@ -103,13 +104,16 @@
     <button id="share" hidden data-i18n="share">Partilhar / abrir noutra aplicação</button>
   </section>
 
-  <section class="card install" id="install" hidden>
+  <section class="card install" id="install">
     <span class="install-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.500" width="12" height="19" rx="3"/><path d="M12 7.500v7M9 11.500l3 3 3-3M10.500 18.500h3"/></svg></span>
     <div>
-      <h2 data-i18n="it">Fica com a app no telemóvel</h2>
+      <h2 data-i18n="it">Instala a app</h2>
       <p data-i18n="ip">Abre com um toque, como qualquer outra aplicação, e funciona mesmo sem internet.</p>
-      <p id="install-ios" data-i18n="ios" hidden>No iPhone ou iPad: no Safari, toca em <b>Partilhar</b> e depois em <b>Adicionar ao ecrã principal</b>.</p>
-      <button type="button" class="primary" id="install-button" data-i18n="ib" hidden>Instalar</button>
+      <button type="button" class="primary" id="install-button" data-i18n="ib">Instalar a app</button>
+      <p class="how-install" id="how-ios" data-i18n="ios" hidden>No iPhone ou iPad, abre este site no <b>Safari</b>: toca em <b>Partilhar</b> (pode estar no menu ···), em <b>Ver mais</b> se for preciso, e em <b>Adicionar ao ecrã principal</b>.</p>
+      <p class="how-install" id="how-android" data-i18n="andr" hidden>No Android: abre o menu <b>⋮</b> do navegador e toca em <b>Instalar aplicação</b> ou <b>Adicionar ao ecrã principal</b>.</p>
+      <p class="how-install" id="how-mac" data-i18n="mac" hidden>No Mac, no Safari: menu <b>Ficheiro</b> → <b>Adicionar à Dock</b>.</p>
+      <p class="how-install" id="how-desktop" data-i18n="desk" hidden>No computador, usa o Chrome ou o Edge e carrega no ícone de instalar, no fim da barra de endereço.</p>
     </div>
   </section>
 
@@ -125,21 +129,20 @@
     <p class="small" data-i18n="small">O que apagaste num aparelho mas ainda existe no outro volta a aparecer. Quando há um conflito, vale o backup mais recente. Sublinhados diferentes sobre as mesmas palavras são unidos num só.</p>
   </section>
 
-  <!-- Café: pôr o link no href e apagar "hidden" para o mostrar. -->
-  <section class="card coffee" id="coffee" hidden>
+  <section class="card coffee" id="coffee">
     <span class="coffee-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500h13v4.500a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.500a2.500 2.500 0 0 1 0 5H16.500M7.500 3.500v2.500M11 3.500v2.500M14.500 3.500v2.500"/></svg></span>
     <h2 data-i18n="coffeet">Foi-te útil?</h2>
     <p data-i18n="coffeep">Se quiseres, podes oferecer-me um café. É totalmente opcional: a ferramenta é gratuita.</p>
-    <a class="button" href="" target="_blank" rel="noopener noreferrer" data-i18n="coffeeb">Oferecer um café</a>
+    <a class="button" href="https://buymeacoffee.com/combinebackups" target="_blank" rel="noopener noreferrer" data-i18n="coffeeb">Oferecer um café</a>
   </section>
 
   <footer data-i18n="footer">Ferramenta não oficial, sem ligação às Testemunhas de Jeová nem à Watch Tower.<br>Sem custos.</footer>
 </main>
-<script src="i18n.js?v=6"></script>
-<script src="zip.js?v=6"></script>
-<script src="merge.js?v=6"></script>
-<script src="backup.js?v=6"></script>
-<script src="app.js?v=6"></script>
-<script src="pwa.js?v=6"></script>
+<script src="i18n.js?v=7"></script>
+<script src="zip.js?v=7"></script>
+<script src="merge.js?v=7"></script>
+<script src="backup.js?v=7"></script>
+<script src="app.js?v=7"></script>
+<script src="pwa.js?v=7"></script>
 </body>
 </html>
