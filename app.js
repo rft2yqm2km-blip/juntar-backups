@@ -116,6 +116,8 @@
   function clearResult() {
     $('result').hidden = true;
     document.querySelector('footer').before($('coffee'));
+    $('tell').hidden = true;
+    $('tell-done').hidden = true;
     lastResult = null;
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = null;
@@ -188,6 +190,9 @@
 
     $('result').hidden = false;
     $('result').after($('coffee')); // o café fica logo por baixo do resultado
+    $('coffee').after($('tell'));
+    $('tell').hidden = false;
+    $('tell-done').hidden = true;
     lastResult = { name, blob, counts, totals };
   }
 
@@ -204,6 +209,25 @@
     }
     render();
   });
+
+  // Partilha só o endereço do site; o ficheiro junto tem o seu próprio botão, no resultado.
+  $('tell-button').onclick = async () => {
+    const url = document.documentElement.lang === 'en' ? 'https://mergebackups.eu/?lang=en' : 'https://mergebackups.eu/';
+    const text = T('Junta os backups do JW Library do telemóvel e do tablet num só ficheiro. Grátis e não oficial.');
+    if (navigator.share) {
+      navigator.share({ text, url }).catch(() => {});
+      return;
+    }
+    let message;
+    try {
+      await navigator.clipboard.writeText(url);
+      message = T('Ligação copiada. Agora é só colar numa mensagem.');
+    } catch {
+      message = T('Copia esta ligação: {url}', { url });
+    }
+    $('tell-done').textContent = message;
+    $('tell-done').hidden = false;
+  };
 
   $('merge').onclick = async () => {
     busy = true;

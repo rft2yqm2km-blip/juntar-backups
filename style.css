@@ -144,7 +144,10 @@ dd { margin:0; font-size:1.45rem; font-weight:700; font-variant-numeric:tabular-
 .steps span { color:var(--soft); font-size:.92rem; }
 .warn { color:var(--warn); background:var(--warn-bg); padding:.75rem .9rem; border-radius:10px; font-size:.92rem; }
 .small { margin-bottom:0; color:var(--soft); font-size:.88rem; }
-.coffee { text-align:center; }
+.coffee, .tell { text-align:center; }
+.tell h2 { margin-bottom:.25rem; }
+.tell p { margin:0 0 .75rem; color:var(--soft); font-size:.92rem; }
+.tell #tell-done { margin:.75rem 0 0; color:var(--ok); }
 .coffee h2 { margin-bottom:.25rem; }
 .coffee p { margin:0 0 .75rem; color:var(--soft); font-size:.92rem; }
 .coffee-icon { display:inline-grid; place-items:center; width:3rem; height:3rem; margin-bottom:.5rem; border-radius:50%; background:var(--warn-bg); color:var(--warn); }
