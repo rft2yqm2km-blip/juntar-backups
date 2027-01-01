@@ -18,10 +18,13 @@
     : /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua) ? 'how-mac'
     : 'how-desktop';
   let prompt = null;
+  // "Instalar a app" só quando o botão instala mesmo; senão, "Como instalar".
+  const label = (direct) => { $('label-install').hidden = !direct; $('label-how').hidden = direct; };
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     prompt = e;
+    label(true);
     $(how).hidden = true;
   });
 
@@ -29,6 +32,7 @@
     if (!prompt) { $(how).hidden = false; return; }
     const event = prompt;
     prompt = null;
+    label(false);
     event.prompt();
     await event.userChoice;
   }
