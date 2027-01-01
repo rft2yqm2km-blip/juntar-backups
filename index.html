@@ -7,13 +7,13 @@
 <meta name="description" content="Junta as cópias de segurança de todos os teus dispositivos num só ficheiro. Ferramenta não oficial e gratuita. Also in English.">
 <!-- Só permite carregar o SQLite (sql.js). A página não tem como enviar ficheiros para fora. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://cdnjs.cloudflare.com 'wasm-unsafe-eval'; connect-src https://cdnjs.cloudflare.com; style-src 'self' file:; img-src 'self' data: https://mergebackups.goatcounter.com/count; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
-<title>Juntar backups</title>
+<title>Os teus backups do JW Library, num só ficheiro</title>
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Backups">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c2a5e'/%3E%3Cpath d='M9 8v4c0 5 7 5 7 10v3M23 8v4c0 5-7 5-7 10' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M12 22l4 4 4-4' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <div class="hero">
@@ -141,11 +141,14 @@
     <div>
       <h2 data-i18n="it">Instala a app</h2>
       <p data-i18n="ip">Abre com um toque, como qualquer outra aplicação, e funciona mesmo sem internet.</p>
-      <button type="button" class="primary" id="install-button"><span id="label-how" data-i18n="ibhow">Como instalar</span><span id="label-install" data-i18n="ib" hidden>Instalar a app</span></button>
-      <p class="how-install" id="how-ios" data-i18n="ios" hidden>No iPhone ou iPad, abre este site no <b>Safari</b>: toca em <b>Partilhar</b> (pode estar no menu ···), em <b>Ver mais</b> se for preciso, e em <b>Adicionar ao ecrã principal</b>.</p>
-      <p class="how-install" id="how-android" data-i18n="andr" hidden>No Android: abre o menu <b>⋮</b> do navegador e toca em <b>Instalar aplicação</b> ou <b>Adicionar ao ecrã principal</b>.</p>
-      <p class="how-install" id="how-mac" data-i18n="mac" hidden>No Mac, no Safari: na barra de menus, no topo do ecrã, abre <b>Ficheiro</b> → <b>Adicionar à Dock</b>.</p>
-      <p class="how-install" id="how-desktop" data-i18n="desk" hidden>No computador, usa o Chrome ou o Edge e carrega no ícone de instalar, no fim da barra de endereço.</p>
+      <button type="button" class="primary" id="install-button" data-i18n="ib" hidden>Instalar a app</button>
+      <details class="example how-box" id="how-box">
+        <summary data-i18n="ibhow">Ver como instalar</summary>
+        <p class="how-install" id="how-ios" data-i18n="ios" hidden>No iPhone ou iPad, abre este site no <b>Safari</b>: toca em <b>Partilhar</b> (pode estar no menu ···), em <b>Ver mais</b> se for preciso, e em <b>Adicionar ao ecrã principal</b>.</p>
+        <p class="how-install" id="how-android" data-i18n="andr" hidden>No Android: abre o menu <b>⋮</b> do navegador e toca em <b>Instalar aplicação</b> ou <b>Adicionar ao ecrã principal</b>.</p>
+        <p class="how-install" id="how-mac" data-i18n="mac" hidden>No Mac, no Safari: na barra de menus, no topo do ecrã, abre <b>Ficheiro</b> → <b>Adicionar à Dock</b>.</p>
+        <p class="how-install" id="how-desktop" data-i18n="desk" hidden>No computador, usa o Chrome ou o Edge e carrega no ícone de instalar, no fim da barra de endereço.</p>
+      </details>
     </div>
   </section>
 
@@ -170,11 +173,11 @@
 
   <footer data-i18n="footer">Ferramenta não oficial, sem ligação às Testemunhas de Jeová nem à Watch Tower.<br>Sem custos.<br>Só se contam as visitas e as junções, sem cookies (GoatCounter).</footer>
 </main>
-<script src="i18n.js?v=16"></script>
-<script src="zip.js?v=16"></script>
-<script src="merge.js?v=16"></script>
-<script src="backup.js?v=16"></script>
-<script src="app.js?v=16"></script>
-<script src="pwa.js?v=16"></script>
+<script src="i18n.js?v=17"></script>
+<script src="zip.js?v=17"></script>
+<script src="merge.js?v=17"></script>
+<script src="backup.js?v=17"></script>
+<script src="app.js?v=17"></script>
+<script src="pwa.js?v=17"></script>
 </body>
 </html>

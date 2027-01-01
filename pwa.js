@@ -1,5 +1,6 @@
 // Botão "Instalar a app". No Android e no Chrome do computador o navegador tem uma janela
-// própria; nos outros (como o iPhone) só se instala pelo menu, e o botão mostra os passos.
+// própria e aparece o botão; nos outros (como o iPhone) só se instala pelo menu, e em vez
+// do botão há uma linha "Ver como instalar" que abre os passos.
 (function () {
   'use strict';
 
@@ -18,21 +19,21 @@
     : /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua) ? 'how-mac'
     : 'how-desktop';
   let prompt = null;
-  // "Instalar a app" só quando o botão instala mesmo; senão, "Como instalar".
-  const label = (direct) => { $('label-install').hidden = !direct; $('label-how').hidden = direct; };
+  // O botão só aparece quando instala mesmo, para não parecer que faz algo que não faz.
+  const direct = (yes) => { $('install-button').hidden = !yes; $('how-box').hidden = yes; };
+  $(how).hidden = false;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     prompt = e;
-    label(true);
-    $(how).hidden = true;
+    direct(true);
   });
 
   async function install() {
-    if (!prompt) { $(how).hidden = false; return; }
+    if (!prompt) { $('how-box').open = true; return; } // a ligação do topo abre os passos
     const event = prompt;
     prompt = null;
-    label(false);
+    direct(false);
     event.prompt();
     await event.userChoice;
   }

@@ -49,7 +49,7 @@
     it: 'Install the app',
     ip: 'Open it with one tap, like any other app. It even works without internet.',
     ib: 'Install the app',
-    ibhow: 'How to install',
+    ibhow: 'See how to install',
     ios: 'On iPhone or iPad, open this site in <b>Safari</b>: tap <b>Share</b> (it may be in the ··· menu), <b>View more</b> if needed, then <b>Add to Home Screen</b>.',
     andr: 'On Android: open the browser menu <b>⋮</b> and tap <b>Install app</b> or <b>Add to Home screen</b>.',
     mac: 'On a Mac, in Safari: in the menu bar at the top of the screen, open <b>File</b> → <b>Add to Dock</b>.',
@@ -72,7 +72,7 @@
 
   // Textos criados pelo código.
   const EN = {
-    'Juntar backups': 'Merge backups',
+    'Os teus backups do JW Library, num só ficheiro': 'Your JW Library backups, in a single file',
     'As cópias do tablet e do telemóvel juntam-se num só ficheiro': 'The tablet and phone backups merge into a single file',
     'não foi possível carregar o SQLite. Verifica a ligação à internet e tenta de novo.': 'SQLite could not be loaded. Check your internet connection and try again.',
     'A ler…': 'Reading…',
@@ -138,7 +138,7 @@
 
   function apply() {
     document.documentElement.lang = lang === 'en' ? 'en' : 'pt-PT';
-    document.title = T('Juntar backups');
+    document.title = T('Os teus backups do JW Library, num só ficheiro');
     for (const el of document.querySelectorAll('[data-i18n]')) {
       if (!originals.has(el)) originals.set(el, el.innerHTML);
       el.innerHTML = lang === 'en' ? PAGE[el.getAttribute('data-i18n')] : originals.get(el);
