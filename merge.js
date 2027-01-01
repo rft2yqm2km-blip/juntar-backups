@@ -13,10 +13,24 @@
     return s.length === 64 ? s.match(/../g).map((p) => p.replace(/^0/, '')).join('') : s;
   };
 
+  const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;
+  const columnCache = new WeakMap();
+
+  function columns(db, table) {
+    if (!columnCache.has(db)) columnCache.set(db, new Map());
+    const cache = columnCache.get(db);
+    if (!cache.has(table)) cache.set(table, new Set(db.all(`PRAGMA table_info(${quote(table)})`).map((c) => c.name)));
+    return cache.get(table);
+  }
+
   function insert(db, table, row) {
     const cols = Object.keys(row);
+    // Os nomes vêm do outro ficheiro: só se aceitam colunas que o destino já tem.
+    if (!cols.every((c) => columns(db, table).has(c))) {
+      throw new Error('um dos backups tem colunas desconhecidas. Atualiza o JW Library e cria os backups de novo.');
+    }
     db.run(
-      `INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+      `INSERT INTO ${quote(table)} (${cols.map(quote).join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
       cols.map((c) => row[c])
     );
     return db.all('SELECT last_insert_rowid() AS id')[0].id;
@@ -351,6 +365,19 @@
     }
   }
 
+  // Os únicos gatilhos do JW Library atualizam a data ou impedem apagá-la.
+  const SAFE_TRIGGER = /^CREATE TRIGGER \w+ (?:(?:BEFORE|AFTER) )?(?:INSERT|UPDATE|DELETE) ON \w+ BEGIN (?:UPDATE LastModified SET LastModified = strftime\('%Y-%m-%dT%H:%M:%SZ', 'now'\)|SELECT RAISE ?\(FAIL, '[^';]*'\)); END$/i;
+
+  function validate(db) {
+    db.run('PRAGMA trusted_schema = OFF');
+    for (const { type, sql } of db.all('SELECT type, sql FROM sqlite_master WHERE sql IS NOT NULL')) {
+      const flat = sql.replace(/\s+/g, ' ').trim();
+      if (type === 'view' || /^CREATE VIRTUAL /i.test(flat) || (type === 'trigger' && !SAFE_TRIGGER.test(flat))) {
+        throw new Error('a base de dados tem conteúdo que o JW Library não cria, por isso foi recusada');
+      }
+    }
+  }
+
   function mergeInto(dst, src, { keepOld = true, uuid = () => g.crypto.randomUUID() } = {}) {
     const stats = {
       notesAdded: 0, noteConflicts: 0, noteCopies: 0, marksAdded: 0, marksJoined: 0, bookmarksAdded: 0, bookmarksDropped: 0,
@@ -391,5 +418,5 @@
     }
   }
 
-  g.Merge = { mergeInto, count, check };
+  g.Merge = { mergeInto, count, check, validate };
 })(globalThis);

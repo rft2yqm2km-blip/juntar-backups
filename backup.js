@@ -4,6 +4,8 @@
   'use strict';
 
   const DB = 'userData.db';
+  const THUMB = 'default_thumbnail.png';
+  const reserved = (name) => ['userdata.db', 'manifest.json'].includes(String(name).toLowerCase());
 
   async function open(file) {
     try {
@@ -12,10 +14,24 @@
       if (!m) throw new Error('falta o manifest.json; não parece ser um backup do JW Library');
       const manifest = JSON.parse(new TextDecoder().decode(await g.Zip.extract(m)));
       const info = manifest.userDataBackup;
-      if (!info || !entries.get(info.databaseName || DB)) throw new Error('falta a base de dados');
-      return { file, entries, manifest, dbName: info.databaseName || DB };
+      if (!info || (info.databaseName || DB) !== DB || !entries.get(DB)) throw new Error('falta a base de dados');
+      return { file, entries, manifest };
     } catch (err) {
       throw new Error(`${file.name}: ${err.message}`);
+    }
+  }
+
+  // Abre a base de dados e recusa conteúdo que o JW Library nunca cria.
+  async function database(b, openDb) {
+    const db = openDb(await g.Zip.extract(b.entries.get(DB)));
+    try {
+      g.Merge.validate(db);
+      const paths = db.all('SELECT FilePath FROM IndependentMedia').map((m) => m.FilePath);
+      if (paths.some(reserved)) throw new Error('a base de dados tem nomes de ficheiros não permitidos');
+      return { db, paths };
+    } catch (err) {
+      db.close();
+      throw new Error(`${b.file.name}: ${err.message}`);
     }
   }
 
@@ -38,15 +54,20 @@
     }
 
     const [base, ...rest] = backups;
-    const dst = openDb(await g.Zip.extract(base.entries.get(base.dbName)));
+    const first = await database(base, openDb);
+    const dst = first.db;
     try {
-      // nome final no ZIP -> entrada de origem
-      const media = new Map([...base.entries].filter(([n]) => n !== base.dbName && n !== 'manifest.json'));
+      // nome final no ZIP -> entrada de origem. Só se copia o que a base de dados usa.
+      const media = new Map();
+      for (const name of [THUMB, ...first.paths]) {
+        const entry = base.entries.get(name);
+        if (entry) media.set(name, entry);
+      }
       const totals = {};
 
       for (const b of rest) {
         progress(`A juntar ${b.file.name}…`);
-        const src = openDb(await g.Zip.extract(b.entries.get(b.dbName)));
+        const { db: src } = await database(b, openDb);
         try {
           const { stats, copies } = g.Merge.mergeInto(dst, src, { keepOld });
           for (const k in stats) totals[k] = (totals[k] || 0) + stats[k];
@@ -55,10 +76,7 @@
             if (!entry) throw new Error(`${b.file.name}: falta o ficheiro multimédia ${from}`);
             media.set(to, entry);
           }
-          for (const [name, entry] of b.entries) {
-            const isMedia = src.all('SELECT 1 FROM IndependentMedia WHERE FilePath = ?', [name]).length;
-            if (!isMedia && name !== b.dbName && name !== 'manifest.json' && !media.has(name)) media.set(name, entry);
-          }
+          if (!media.has(THUMB) && b.entries.has(THUMB)) media.set(THUMB, b.entries.get(THUMB));
         } finally {
           src.close();
         }
@@ -101,7 +119,7 @@
   // Resumo de um só ficheiro, para mostrar na lista.
   async function describe(file, openDb) {
     const b = await open(file);
-    const db = openDb(await g.Zip.extract(b.entries.get(b.dbName)));
+    const { db } = await database(b, openDb);
     try {
       return { device: b.manifest.userDataBackup.deviceName, date: time(b), counts: g.Merge.count(db) };
     } finally {

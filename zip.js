@@ -43,6 +43,7 @@
     const cd = await readBytes(file, cdOffset, cdOffset + cdSize);
     const cv = view(cd);
     const entries = new Map();
+    const seen = new Set();
     let p = 0;
     for (let i = 0; i < count; i++) {
       if (cv.getUint32(p, true) !== 0x02014b50) throw new Error('índice do ZIP danificado');
@@ -72,6 +73,12 @@
         }
         x += 4 + len;
       }
+      // Um backup verdadeiro só tem nomes simples e sem repetições.
+      if (/[\/\\:\x00-\x1f]/.test(e.name) || e.name === '' || e.name === '.' || e.name === '..') {
+        throw new Error('o ficheiro tem nomes não permitidos');
+      }
+      if (seen.has(e.name.toLowerCase())) throw new Error('o ficheiro tem entradas repetidas');
+      seen.add(e.name.toLowerCase());
       entries.set(e.name, e);
       p += 46 + nameLen + extraLen + commentLen;
     }
@@ -110,8 +117,11 @@
     const parts = [];
     const central = [];
     let offset = 0;
+    const written = new Set();
 
     for (const it of items) {
+      if (written.has(it.name.toLowerCase())) throw new Error('nome repetido no resultado: ' + it.name);
+      written.add(it.name.toLowerCase());
       const name = new TextEncoder().encode(it.name);
       const local = new Uint8Array(30 + name.length);
       const l = view(local);
