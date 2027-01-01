@@ -370,11 +370,16 @@
 
   function validate(db) {
     db.run('PRAGMA trusted_schema = OFF');
-    for (const { type, sql } of db.all('SELECT type, sql FROM sqlite_master WHERE sql IS NOT NULL')) {
-      const flat = sql.replace(/\s+/g, ' ').trim();
-      if (type === 'view' || /^CREATE VIRTUAL /i.test(flat) || (type === 'trigger' && !SAFE_TRIGGER.test(flat))) {
-        throw new Error('a base de dados tem conteúdo que o JW Library não cria, por isso foi recusada');
-      }
+    // Exige que o tipo e o texto SQL coincidam: a coluna "type" pode ser falsificada.
+    // Só passa o que está na lista: tabelas, índices e os gatilhos conhecidos.
+    for (const { type, name, sql } of db.all('SELECT type, name, sql FROM sqlite_master')) {
+      const flat = (sql || '').replace(/\s+/g, ' ').trim();
+      const ok = sql === null
+        ? type === 'index' && name.startsWith('sqlite_autoindex_')
+        : (type === 'table' && /^CREATE TABLE [\w"'`\[]/i.test(flat)) ||
+          (type === 'index' && /^CREATE (?:UNIQUE )?INDEX [\w"'`\[]/i.test(flat)) ||
+          (type === 'trigger' && SAFE_TRIGGER.test(flat));
+      if (!ok) throw new Error('a base de dados tem conteúdo que o JW Library não cria, por isso foi recusada');
     }
   }
 
