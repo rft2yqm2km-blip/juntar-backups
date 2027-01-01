@@ -4,22 +4,39 @@
   'use strict';
 
   const t = (text, values) => (g.T ? g.T(text, values) : text.replace(/\{(\w+)\}/g, (m, k) => values?.[k] ?? m));
+  // Erro escrito por este site: só estas mensagens chegam ao ecrã.
+  const fail = (message) => Object.assign(new Error(message), { shown: true });
 
   const DB = 'userData.db';
   const THUMB = 'default_thumbnail.png';
   const reserved = (name) => ['userdata.db', 'manifest.json'].includes(String(name).toLowerCase());
 
+  // Os erros do navegador ou da base de dados podem trazer texto escrito dentro do ficheiro:
+  // no ecrã só aparecem frases deste site, e o erro original fica na consola.
+  function reason(err) {
+    if (err.shown) return err.message;
+    console.warn(err);
+    if (/out of memory|allocation failed|invalid array( buffer)? length/i.test(String(err.message))) {
+      return t('o aparelho ficou sem memória. Fecha outras aplicações ou usa um computador');
+    }
+    if (err.name === 'NotReadableError' || err.name === 'NotFoundError') {
+      return t('não foi possível ler o ficheiro. Guarda-o no aparelho e anexa-o de novo');
+    }
+    return t('o ficheiro está danificado ou tem conteúdo inesperado');
+  }
+  const named = (file, err) => fail(`${file.name}: ${reason(err)}`);
+
   async function open(file) {
     try {
       const entries = await g.Zip.read(file);
       const m = entries.get('manifest.json');
-      if (!m) throw new Error(t('falta o manifest.json; não parece ser um backup do JW Library'));
+      if (!m) throw fail(t('falta o manifest.json; não parece ser um backup do JW Library'));
       const manifest = JSON.parse(new TextDecoder().decode(await g.Zip.extract(m)));
       const info = manifest.userDataBackup;
-      if (!info || (info.databaseName || DB) !== DB || !entries.get(DB)) throw new Error(t('falta a base de dados'));
+      if (!info || (info.databaseName || DB) !== DB || !entries.get(DB)) throw fail(t('falta a base de dados'));
       return { file, entries, manifest };
     } catch (err) {
-      throw new Error(`${file.name}: ${err.message}`);
+      throw named(file, err);
     }
   }
 
@@ -29,11 +46,11 @@
     try {
       g.Merge.validate(db);
       const paths = db.all('SELECT FilePath FROM IndependentMedia').map((m) => m.FilePath);
-      if (paths.some(reserved)) throw new Error(t('a base de dados tem nomes de ficheiros não permitidos'));
+      if (paths.some(reserved)) throw fail(t('a base de dados tem nomes de ficheiros não permitidos'));
       return { db, paths };
     } catch (err) {
       db.close();
-      throw new Error(`${b.file.name}: ${err.message}`);
+      throw named(b.file, err);
     }
   }
 
@@ -44,7 +61,7 @@
   const stamp = (d) => d.toISOString().replace(/\.\d+Z$/, '+0000');
 
   async function merge(files, openDb, { progress = () => {}, keepOld = true } = {}) {
-    if (files.length < 2) throw new Error(t('escolhe pelo menos dois ficheiros'));
+    if (files.length < 2) throw fail(t('escolhe pelo menos dois ficheiros'));
     progress(t('A ler os ficheiros…'));
     const backups = [];
     for (const f of files) backups.push(await open(f));
@@ -52,7 +69,7 @@
 
     const versions = new Set(backups.map((b) => b.manifest.userDataBackup.schemaVersion));
     if (versions.size > 1) {
-      throw new Error(t('os backups são de versões diferentes. Atualiza o JW Library em todos os aparelhos e cria os backups de novo.'));
+      throw fail(t('os backups são de versões diferentes. Atualiza o JW Library em todos os aparelhos e cria os backups de novo.'));
     }
 
     const [base, ...rest] = backups;
@@ -75,7 +92,7 @@
           for (const k in stats) totals[k] = (totals[k] || 0) + stats[k];
           for (const { from, to } of copies) {
             const entry = b.entries.get(from);
-            if (!entry) throw new Error(t('{name}: falta o ficheiro multimédia {file}', { name: b.file.name, file: from }));
+            if (!entry) throw fail(t('{name}: falta um ficheiro multimédia', { name: b.file.name }));
             media.set(to, entry);
           }
           if (!media.has(THUMB) && b.entries.has(THUMB)) media.set(THUMB, b.entries.get(THUMB));
@@ -123,11 +140,11 @@
     const b = await open(file);
     const { db } = await database(b, openDb);
     try {
-      return { device: b.manifest.userDataBackup.deviceName, date: time(b), counts: g.Merge.count(db) };
+      return { device: String(b.manifest.userDataBackup.deviceName || '').slice(0, 40), date: time(b), counts: g.Merge.count(db) };
     } finally {
       db.close();
     }
   }
 
-  g.Backup = { merge, describe };
+  g.Backup = { merge, describe, reason };
 })(globalThis);

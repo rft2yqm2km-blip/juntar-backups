@@ -4,6 +4,10 @@
   'use strict';
 
   const t = (text, values) => (g.T ? g.T(text, values) : text.replace(/\{(\w+)\}/g, (m, k) => values?.[k] ?? m));
+  // Erro escrito por este site: só estas mensagens chegam ao ecrã.
+  const fail = (message) => Object.assign(new Error(message), { shown: true });
+
+  const plain = (name) => (/^[\w.-]{1,60}$/.test(name) ? name : '?');
 
   const CRC_TABLE = new Uint32Array(256).map((_, n) => {
     for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
@@ -28,7 +32,7 @@
     for (let i = tail.length - 22; i >= 0; i--) {
       if (tv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error(t('não é um ficheiro de backup válido (ou está incompleto)'));
+    if (eocd < 0) throw fail(t('não é um ficheiro de backup válido (ou está incompleto)'));
 
     let count = tv.getUint16(eocd + 10, true);
     let cdSize = tv.getUint32(eocd + 12, true);
@@ -48,7 +52,7 @@
     const seen = new Set();
     let p = 0;
     for (let i = 0; i < count; i++) {
-      if (cv.getUint32(p, true) !== 0x02014b50) throw new Error(t('índice do ZIP danificado'));
+      if (cv.getUint32(p, true) !== 0x02014b50) throw fail(t('índice do ZIP danificado'));
       const nameLen = cv.getUint16(p + 28, true);
       const extraLen = cv.getUint16(p + 30, true);
       const commentLen = cv.getUint16(p + 32, true);
@@ -77,9 +81,9 @@
       }
       // Um backup verdadeiro só tem nomes simples e sem repetições.
       if (/[\/\\:\x00-\x1f]/.test(e.name) || e.name === '' || e.name === '.' || e.name === '..') {
-        throw new Error(t('o ficheiro tem nomes não permitidos'));
+        throw fail(t('o ficheiro tem nomes não permitidos'));
       }
-      if (seen.has(e.name.toLowerCase())) throw new Error(t('o ficheiro tem entradas repetidas'));
+      if (seen.has(e.name.toLowerCase())) throw fail(t('o ficheiro tem entradas repetidas'));
       seen.add(e.name.toLowerCase());
       entries.set(e.name, e);
       p += 46 + nameLen + extraLen + commentLen;
@@ -90,18 +94,18 @@
   // Dados comprimidos de uma entrada, sem os carregar para memória.
   async function rawData(e) {
     const h = view(await readBytes(e.file, e.offset, e.offset + 30));
-    if (h.getUint32(0, true) !== 0x04034b50) throw new Error(t('entrada danificada: {name}', { name: e.name }));
+    if (h.getUint32(0, true) !== 0x04034b50) throw fail(t('entrada danificada: {name}', { name: plain(e.name) }));
     const start = e.offset + 30 + h.getUint16(26, true) + h.getUint16(28, true);
-    if (start + e.csize > e.file.size) throw new Error(t('ficheiro incompleto: {name}', { name: e.name }));
+    if (start + e.csize > e.file.size) throw fail(t('ficheiro incompleto: {name}', { name: plain(e.name) }));
     return e.file.slice(start, start + e.csize);
   }
 
   async function extract(e) {
     let blob = await rawData(e);
     if (e.method === 8) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
-    else if (e.method !== 0) throw new Error(t('compressão não suportada em {name}', { name: e.name }));
+    else if (e.method !== 0) throw fail(t('compressão não suportada em {name}', { name: plain(e.name) }));
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    if (crc32(bytes) !== e.crc) throw new Error(t('ficheiro corrompido: {name}', { name: e.name }));
+    if (crc32(bytes) !== e.crc) throw fail(t('ficheiro corrompido: {name}', { name: plain(e.name) }));
     return bytes;
   }
 
@@ -112,7 +116,7 @@
 
   // items: [{name, method, crc, csize, usize, data: Blob}]
   function write(items) {
-    if (items.length >= 0xffff) throw new Error(t('demasiados ficheiros para um só backup'));
+    if (items.length >= 0xffff) throw fail(t('demasiados ficheiros para um só backup'));
     const now = new Date();
     const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
     const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -122,7 +126,7 @@
     const written = new Set();
 
     for (const it of items) {
-      if (written.has(it.name.toLowerCase())) throw new Error(t('nome repetido no resultado: {name}', { name: it.name }));
+      if (written.has(it.name.toLowerCase())) throw fail(t('nome repetido no resultado: {name}', { name: plain(it.name) }));
       written.add(it.name.toLowerCase());
       const name = new TextEncoder().encode(it.name);
       const local = new Uint8Array(30 + name.length);
@@ -150,7 +154,7 @@
       parts.push(local, it.data);
       central.push(cen);
       offset += local.length + it.csize;
-      if (offset >= 0xffffffff) throw new Error(t('o resultado passaria dos 4 GB, que este site não suporta'));
+      if (offset >= 0xffffffff) throw fail(t('o resultado passaria dos 4 GB, que este site não suporta'));
     }
 
     const cdSize = central.reduce((s, c) => s + c.length, 0);

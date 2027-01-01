@@ -37,7 +37,7 @@
         return window.initSqlJs({ wasmBinary: await res.arrayBuffer() });
       })().catch(() => {
         sqlPromise = null;
-        throw new Error(T('não foi possível carregar o SQLite. Verifica a ligação à internet e tenta de novo.'));
+        throw Object.assign(new Error(T('não foi possível carregar o SQLite. Verifica a ligação à internet e tenta de novo.')), { shown: true });
       });
     }
     return sqlPromise;
@@ -129,7 +129,7 @@
       try {
         it.info = await window.Backup.describe(it.file, await opener());
       } catch (err) {
-        it.error = err.message;
+        it.error = window.Backup.reason(err);
       }
       render();
     });
@@ -218,7 +218,7 @@
       count('juntou', true);
       $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      status(T('Não foi possível juntar: {error}', { error: err.message }), true);
+      status(T('Não foi possível juntar: {error}', { error: window.Backup.reason(err) }), true);
     }
     busy = false;
     render();

@@ -5,6 +5,8 @@
   'use strict';
 
   const t = (text, values) => (g.T ? g.T(text, values) : text.replace(/\{(\w+)\}/g, (m, k) => values?.[k] ?? m));
+  // Erro escrito por este site: só estas mensagens chegam ao ecrã.
+  const fail = (message) => Object.assign(new Error(message), { shown: true });
 
   const key = (...v) => JSON.stringify(v.map((x) => (x === undefined ? null : x)));
 
@@ -29,7 +31,7 @@
     const cols = Object.keys(row);
     // Os nomes vêm do outro ficheiro: só se aceitam colunas que o destino já tem.
     if (!cols.every((c) => columns(db, table).has(c))) {
-      throw new Error(t('um dos backups tem colunas desconhecidas. Atualiza o JW Library e cria os backups de novo.'));
+      throw fail(t('um dos backups tem colunas desconhecidas. Atualiza o JW Library e cria os backups de novo.'));
     }
     db.run(
       `INSERT INTO ${quote(table)} (${cols.map(quote).join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
@@ -403,6 +405,23 @@
   // Os únicos gatilhos do JW Library atualizam a data ou impedem apagá-la.
   const SAFE_TRIGGER = /^CREATE TRIGGER \w+ (?:(?:BEFORE|AFTER) )?(?:INSERT|UPDATE|DELETE) ON \w+ BEGIN (?:UPDATE LastModified SET LastModified = strftime\('%Y-%m-%dT%H:%M:%SZ', 'now'\)|SELECT RAISE ?\(FAIL, '[^';]*'\)); END$/i;
 
+  // O JW Library só recusa apagar e inserir em LastModified, e só tem um índice único, o de
+  // Location. Qualquer outra regra que bloqueie é retirada: um backup verdadeiro não muda.
+  function disarm(db) {
+    for (const { sql } of db.all('SELECT sql FROM sqlite_master WHERE sql IS NOT NULL')) {
+      const flat = sql.replace(/\s+/g, ' ').trim();
+      const trigger = /^CREATE TRIGGER (\w+) (?:(BEFORE|AFTER) )?(INSERT|UPDATE|DELETE) ON (\w+) BEGIN SELECT RAISE/i.exec(flat);
+      if (trigger && !(trigger[4] === 'LastModified' && trigger[3].toUpperCase() !== 'UPDATE')) {
+        db.run(`DROP TRIGGER ${quote(trigger[1])}`);
+        continue;
+      }
+      const index = /^CREATE UNIQUE INDEX (\S+) ON (\w+) ?\((.*)\)$/i.exec(flat);
+      const known = index && index[1] === 'IX_Location_Media' && index[2] === 'Location' &&
+        ['KeySymbol', 'DocumentId', 'Track'].every((c) => index[3].includes(c));
+      if (index && !known) db.run(`DROP INDEX ${quote(index[1].replace(/^["'`\[]|["'`\]]$/g, ''))}`);
+    }
+  }
+
   function validate(db) {
     db.run('PRAGMA trusted_schema = OFF');
     // Exige que o tipo e o texto SQL coincidam: a coluna "type" pode ser falsificada.
@@ -414,8 +433,9 @@
         : (type === 'table' && /^CREATE TABLE [\w"'`\[]/i.test(flat)) ||
           (type === 'index' && /^CREATE (?:UNIQUE )?INDEX [\w"'`\[]/i.test(flat)) ||
           (type === 'trigger' && SAFE_TRIGGER.test(flat));
-      if (!ok) throw new Error(t('a base de dados tem conteúdo que o JW Library não cria, por isso foi recusada'));
+      if (!ok) throw fail(t('a base de dados tem conteúdo que o JW Library não cria, por isso foi recusada'));
     }
+    disarm(db);
   }
 
   function mergeInto(dst, src, { keepOld = true, uuid = () => g.crypto.randomUUID() } = {}) {
@@ -454,7 +474,7 @@
 
   function check(db) {
     if (db.all('PRAGMA foreign_key_check').length || db.all('PRAGMA integrity_check')[0].integrity_check !== 'ok') {
-      throw new Error(t('a verificação final da base de dados falhou, por isso não foi criado nenhum ficheiro'));
+      throw fail(t('a verificação final da base de dados falhou, por isso não foi criado nenhum ficheiro'));
     }
   }
 
