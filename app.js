@@ -160,12 +160,18 @@
     resultUrl = URL.createObjectURL(blob);
     $('download').href = resultUrl;
     $('download').download = name;
-    $('download').textContent = T('Descarregar o ficheiro ({size} MB)', { size: num(Math.max(1, Math.round(blob.size / 1e6))) });
+    const size = blob.size < 1e6 ? `${num(Math.max(1, Math.round(blob.size / 1e3)))} KB` : `${num(Math.round(blob.size / 1e6))} MB`;
+    $('download').textContent = T('Descarregar o ficheiro ({size})', { size });
 
     const file = new File([blob], name, { type: blob.type });
     const canShare = !!navigator.canShare && navigator.canShare({ files: [file] });
     $('share').hidden = !canShare;
     $('share').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+    // Na app instalada no iPhone, descarregar só abre uma pré-visualização: guarda-se pela partilha.
+    const viaShare = canShare && navigator.standalone === true;
+    $('download').hidden = viaShare;
+    $('share').classList.toggle('primary', viaShare);
+    $('share').textContent = viaShare ? T('Guardar ou partilhar o ficheiro ({size})', { size }) : T('Partilhar / abrir noutra aplicação');
 
     $('result').hidden = false;
     lastResult = { name, blob, counts, totals };

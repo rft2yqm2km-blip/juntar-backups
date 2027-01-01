@@ -134,4 +134,10 @@ dd { margin:0; font-size:1.45rem; font-weight:700; font-variant-numeric:tabular-
 .coffee h2 { margin-bottom:.25rem; }
 .coffee p { margin:0 0 .75rem; color:var(--soft); font-size:.92rem; }
 .coffee-icon { display:inline-grid; place-items:center; width:3rem; height:3rem; margin-bottom:.5rem; border-radius:50%; background:var(--warn-bg); color:var(--warn); }
+.install { display:flex; gap:1rem; align-items:flex-start; }
+.install h2 { margin-bottom:.25rem; }
+.install p { margin:0 0 .6rem; color:var(--soft); font-size:.92rem; }
+.install p:last-child { margin-bottom:0; }
+.install button { margin-top:0; }
+.install-icon { display:grid; place-items:center; width:2.75rem; height:2.75rem; flex:none; border-radius:12px; background:var(--tint); color:var(--accent); }
 footer { margin-top:1.5rem; text-align:center; color:var(--soft); font-size:.8rem; }
