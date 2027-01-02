@@ -18,6 +18,8 @@
     n3t: 'No cost',
     n3d: 'You pay nothing to use it.',
     attach: 'Attach your files',
+    openchrome: 'Open in Chrome',
+    copylink: 'Copy link',
     choose: 'Choose .jwlibrary files',
     hint: 'Tap here or drag them in. You need at least two.',
     keepold: 'If the same note or answer was changed in different ways, also keep the previous version',
@@ -76,6 +78,8 @@
 
   // Textos criados pelo código.
   const EN = {
+    'Estás a ver o site dentro de outra aplicação. Se o botão dos ficheiros não abrir, abre o site no Chrome.': 'You are viewing the site inside another app. If the file button does not open, open the site in Chrome.',
+    'Ligação copiada. Agora cola-a na barra de endereço do Chrome.': 'Link copied. Now paste it into the Chrome address bar.',
     'Os teus backups do JW Library, num só ficheiro': 'Your JW Library backups, in a single file',
     'As cópias do tablet e do telemóvel juntam-se num só ficheiro': 'The tablet and phone backups merge into a single file',
     'não foi possível carregar o SQLite. Verifica a ligação à internet e tenta de novo.': 'SQLite could not be loaded. Check your internet connection and try again.',

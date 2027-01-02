@@ -249,7 +249,38 @@
     setTimeout(() => canvas.remove(), LENGTH + 200);
   }
 
+  // Aviso junto à caixa dos ficheiros, onde se vê: navegador demasiado antigo, ou site aberto
+  // dentro de outra aplicação no Android (Instagram, Facebook, WhatsApp…), onde o botão pode não abrir.
+  const android = /Android/i.test(navigator.userAgent);
+  const embedded = android && /; wv\)|FBAN|FBAV|FB_IAB|Instagram|\bLine\/|BytedanceWebview|musical_ly/.test(navigator.userAgent);
+  const tooOld = !window.DecompressionStream || !window.CompressionStream || !window.crypto?.subtle;
+  const siteUrl = () => (document.documentElement.lang === 'en' ? 'https://mergebackups.eu/?lang=en' : 'https://mergebackups.eu/');
+
+  function showNotice() {
+    if (!tooOld && !embedded) return;
+    $('notice-text').textContent = tooOld
+      ? T('Este navegador é demasiado antigo ou a página não está em https. Atualiza o navegador (no iPhone, iOS 16.4 ou mais recente).')
+      : T('Estás a ver o site dentro de outra aplicação. Se o botão dos ficheiros não abrir, abre o site no Chrome.');
+    $('open-chrome').href = `intent://${siteUrl().slice('https://'.length)}#Intent;scheme=https;package=com.android.chrome;end`;
+    $('open-chrome').hidden = $('copy-link').hidden = !android;
+    $('notice-done').hidden = true;
+    $('notice').hidden = false;
+  }
+
+  $('copy-link').onclick = async () => {
+    let message;
+    try {
+      await navigator.clipboard.writeText(siteUrl());
+      message = T('Ligação copiada. Agora cola-a na barra de endereço do Chrome.');
+    } catch {
+      message = T('Copia esta ligação: {url}', { url: siteUrl() });
+    }
+    $('notice-done').textContent = message;
+    $('notice-done').hidden = false;
+  };
+
   window.addEventListener('langchange', () => {
+    showNotice();
     status('');
     if (lastResult) {
       URL.revokeObjectURL(resultUrl);
@@ -265,7 +296,7 @@
 
   // Partilha só o endereço do site; o ficheiro junto tem o seu próprio botão, no resultado.
   $('tell-button').onclick = async () => {
-    const url = document.documentElement.lang === 'en' ? 'https://mergebackups.eu/?lang=en' : 'https://mergebackups.eu/';
+    const url = siteUrl();
     const text = T('Junta os backups do JW Library do telemóvel e do tablet num só ficheiro. Grátis e não oficial.');
     if (navigator.share) {
       navigator.share({ text, url }).catch(() => {});
@@ -318,9 +349,10 @@
     add([...e.dataTransfer.files]);
   });
 
-  if (!window.DecompressionStream || !window.CompressionStream || !window.crypto?.subtle) {
-    status(T('Este navegador é demasiado antigo ou a página não está em https. Atualiza o navegador (no iPhone, iOS 16.4 ou mais recente).'), true);
+  showNotice();
+  if (tooOld) {
     $('input').disabled = true;
+    drop.classList.add('off');
   } else {
     loadSql().catch((err) => status(err.message, true));
   }
